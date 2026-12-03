@@ -8,10 +8,11 @@ Two sources:
 * ``synthetic``: a herd simulator that produces records with the same columns, so the
   app runs offline and inside Docker without the 18 GB MmCows download. Each cow has a
   hidden illness course; sick cows drift away from their own baseline in the
-  direction the notebook flags (eating, walking, drinking and milk fall; lying and
-  body temperature rise), and medical records appear more often the sicker she is.
-  Farms 1-4 measure walking, eating and lying only, like INRAE; farm 5 measures all
-  six, like MmCows.
+  direction the notebook flags (eating, walking, drinking, standing and milk fall;
+  lying and body temperature rise), and medical records appear more often the sicker
+  she is. Every farm records the five behaviours (walking, eating, lying, drinking,
+  standing) from a behaviour classifier, as MmCows does; farm 5 also has core body
+  temperature and milk yield.
 
 Either way, the severity score, the states, the transition matrices and everything
 downstream are computed exactly as in the notebook.
@@ -24,7 +25,7 @@ import numpy as np
 import pandas as pd
 
 from .config import (
-    BEHAVIOURS, BETA, DATA_DIR, FLAG_RULES, HEALTH_COLS, HIGH, LAMBDA, LOW, MEASURES, MEDIUM,
+    BEHAVIOUR_MEASURES, BEHAVIOURS, BETA, DATA_DIR, FLAG_RULES, HEALTH_COLS, HIGH, LAMBDA, LOW, MEASURES, MEDIUM,
     NORMAL, STEP_HOURS, TAU, URGENT, Z_FLOOR,
 )
 
@@ -32,9 +33,12 @@ INRAE_DIR = DATA_DIR / "inrae_main"
 INRAE_FILES = [f"dataset{f}-1.csv" for f in range(1, 5)]
 
 # Typical healthy daily values and the spread used to turn z-scores into readings.
-BASELINE = {"walking": 3.0, "eating": 5.0, "lying": 12.0, "drinking": 0.5, "temperature": 38.8, "milk": 30.0}
-SPREAD = {"walking": 0.5, "eating": 0.6, "lying": 1.2, "drinking": 0.08, "temperature": 0.25, "milk": 2.5}
-UNITS = {"walking": "h/day", "eating": "h/day", "lying": "h/day", "drinking": "h/day", "temperature": "°C", "milk": "kg/day"}
+BASELINE = {"walking": 3.0, "eating": 5.0, "lying": 12.0, "drinking": 0.5, "standing": 3.5,
+            "temperature": 38.8, "milk": 30.0}
+SPREAD = {"walking": 0.5, "eating": 0.6, "lying": 1.2, "drinking": 0.08, "standing": 0.6,
+          "temperature": 0.25, "milk": 2.5}
+UNITS = {"walking": "h/day", "eating": "h/day", "lying": "h/day", "drinking": "h/day", "standing": "h/day",
+         "temperature": "°C", "milk": "kg/day"}
 
 
 # ---------------------------------------------------------------- severity score
@@ -77,7 +81,7 @@ def snapshot_frame(hourly, farm, cow_id):
         if name not in hourly or hourly[name].isna().all():
             out[name], out[f"z_{name}"] = np.nan, np.nan
             continue
-        if name in ("walking", "eating", "lying", "drinking"):
+        if name in ("walking", "eating", "lying", "drinking", "standing"):
             value = hourly[name].rolling(24, min_periods=16).mean() * 24
         elif name == "temperature":
             value = hourly[name].rolling(24, min_periods=16).mean()
@@ -125,16 +129,16 @@ IMPROVE = np.array([0.0, 0.16, 0.11, 0.09, 0.08])
 P_FLAG = np.array([0.015, 0.3, 0.5, 0.72, 0.9])
 P_RECORD = np.array([0.005, 0.08, 0.55, 0.9, 1.0])
 SYNTH_FARMS = {  # farm: (cows, days, measures, recovery multiplier)
-    1: (40, 60, 3, 1.0), 2: (40, 60, 3, 1.1), 3: (40, 60, 3, 0.95),
-    4: (60, 60, 3, 0.9), 5: (10, 14, 6, 1.0),
+    1: (40, 60, BEHAVIOUR_MEASURES, 1.0), 2: (40, 60, BEHAVIOUR_MEASURES, 1.1),
+    3: (40, 60, BEHAVIOUR_MEASURES, 0.95), 4: (60, 60, BEHAVIOUR_MEASURES, 0.9),
+    5: (10, 14, MEASURES, 1.0),
 }
 
 
-def _synthetic_cow(rng, farm, cow, days, n_measures, recover):
+def _synthetic_cow(rng, farm, cow, days, measured, recover):
     steps = days * 24 // STEP_HOURS
     start = pd.Timestamp("2024-03-01") + pd.Timedelta(hours=STEP_HOURS - 1)
     ts = start + pd.to_timedelta(np.arange(steps) * STEP_HOURS, unit="h")
-    measured = MEASURES[:3] if n_measures == 3 else MEASURES
     personal = {k: BASELINE[k] + rng.normal(0, SPREAD[k]) for k in MEASURES}
     grade, record_left = 0, 0
     rows = []
@@ -167,9 +171,9 @@ def _synthetic_cow(rng, farm, cow, days, n_measures, recover):
 def synthetic_records(seed: int = 2024) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
     rows = []
-    for farm, (cows, days, n_measures, recover) in SYNTH_FARMS.items():
+    for farm, (cows, days, measured, recover) in SYNTH_FARMS.items():
         for cow in range(1, cows + 1):
-            rows += _synthetic_cow(rng, farm, cow, days, n_measures, recover)
+            rows += _synthetic_cow(rng, farm, cow, days, measured, recover)
     return pd.DataFrame(rows)
 
 

@@ -25,6 +25,7 @@ from farmpulse.config import (
     ACTION_NAMES, DAILY_VET_LIMIT, DURATION, HORIZON, LEVELS, MEASURES, MODEL_DIR, MONITOR_24H, MONITOR_6H,
     NORMAL, STEP_HOURS, TEST_FARMS, TRAIN_FARMS, URGENT, VET, MEDIUM, HIGH,
 )
+from farmpulse.artifacts import available as artifacts_available, read_records
 from farmpulse.data import BASELINE, SPREAD, UNITS, add_levels, load_records
 from farmpulse.env import CowCaseEnv, observation
 from farmpulse.guard import SafetyGuard
@@ -37,11 +38,9 @@ STATIC = Path(__file__).parent / "static"
 # ---------------------------------------------------------------- model state
 class Model:
     def __init__(self):
-        meta_path = MODEL_DIR / "meta.json"
-        rec_path = MODEL_DIR / "records.pkl"
-        if meta_path.exists() and rec_path.exists():
-            self.meta = json.loads(meta_path.read_text())
-            self.records = pd.read_pickle(rec_path)
+        if artifacts_available():  # the saved system: same records and weights as `farmpulse.evaluate`
+            self.meta = json.loads((MODEL_DIR / "meta.json").read_text())
+            self.records = read_records()
         else:  # no trained artefacts yet: still run with the exact planner and the rule baselines
             self.records, source = load_records()
             self.meta = {"source": source, "trained_at": None, "heldout": [], "curves": {}}
@@ -196,7 +195,7 @@ class HerdSim:
             q = m.Q["train"][c.level]  # planner Q ranks vet calls when the agent has no Q-values
             adv = values[VET] - max(values[MONITOR_6H], values[MONITOR_24H]) if "Q-value" in kind \
                 else float(q[VET] - max(q[MONITOR_6H], q[MONITOR_24H]))
-            proposals.append({"cow_id": c.slot, "proposed_action": proposed, "vet_advantage": adv,
+            proposals.append({"cow_id": c.slot, "level": c.level, "proposed_action": proposed, "vet_advantage": adv,
                               "human": c.slot in overrides})
         if proposals:
             df = pd.DataFrame(proposals)
@@ -227,7 +226,7 @@ class HerdSim:
                 who = "you" if row["human"] else "agent"
                 if row["guard_changed"]:
                     self.log(f"{c.name} ({LEVELS[level_before]}): agent asked for {ACTION_NAMES[proposed]}, "
-                             f"guard changed it to {ACTION_NAMES[a]} (vet limit)", "guard", c.slot)
+                             f"guard changed it to {ACTION_NAMES[a]} (vet limit, sicker cows first)", "guard", c.slot)
                 else:
                     self.log(f"{c.name} ({LEVELS[level_before]}): {who} chose {ACTION_NAMES[a]}",
                              "vet" if a == VET else "action", c.slot)

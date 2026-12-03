@@ -229,8 +229,9 @@ function buildModel() {
   $("#heldout").innerHTML = resultsTable(META.heldout, ["Double DQN", "PPO"]) +
     `<p class="small muted">Discounted return per case (higher is better), share recovered within 7 days, and hours spent in High/Urgent. Mean ± sd over evaluation seeds.</p>`;
   const farms = Object.entries(META.farms || {});
-  $("#dataInfo").innerHTML = `<p>Source: <b>${META.source}</b>${META.source === "synthetic" ? " — a simulated herd with the same columns as the INRAE + MmCows records (see README to switch to the real INRAE data)." : "."}
-    Training farms: ${META.train_farms.join(", ")} · held out: farm ${META.test_farms.join(", ")}.</p>` +
+  $("#dataInfo").innerHTML = `<p>Source: <b>${META.source}</b>${META.source === "synthetic" ? " — a simulated herd in the notebook's format: every cow has the five behaviours (walking, eating, lying, drinking, standing); farm 5 also has body temperature and milk yield (see README to switch to the real INRAE data)." : "."}
+    Training farms: ${META.train_farms.join(", ")} · held out: farm ${META.test_farms.join(", ")}.
+    Agents: ${(META.train_steps || 0).toLocaleString()} steps × ${META.train_seeds || 0} seeds each; each run keeps its best checkpoint on the training farms, and the deployed agent is the best seed.</p>` +
     (farms.length ? `<table class="data"><tr><th>Farm</th><th>Cows</th><th>Snapshots</th><th>Measures</th>${META.levels.map(l => `<th>${l}</th>`).join("")}</tr>` +
       farms.map(([f, d]) => `<tr><td>${f}${META.test_farms.includes(+f) ? " (held out)" : ""}</td><td>${d.cows}</td><td>${d.snapshots}</td><td>${d.measures.join(", ")}</td>${d.levels.map(n => `<td>${n}</td>`).join("")}</tr>`).join("") + `</table>` : "");
   $("#cmpBtn").onclick = async () => {

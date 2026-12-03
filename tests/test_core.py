@@ -3,7 +3,10 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from farmpulse.config import HIGH, LOW, MEDIUM, MONITOR_6H, NORMAL, OBS_DIM, TRAIN_FARMS, URGENT, VET
+from farmpulse.config import (
+    BEHAVIOUR_MEASURES, HIGH, LAMBDA, LOW, MEASURES, MEDIUM, MONITOR_6H, NORMAL, OBS_DIM, TEST_FARMS, TRAIN_FARMS,
+    URGENT, VET,
+)
 from farmpulse.data import add_levels, score_to_level, synthetic_records
 from farmpulse.env import CowCaseEnv
 from farmpulse.guard import SafetyGuard
@@ -21,9 +24,20 @@ def test_levels_cutoffs():
         [NORMAL, NORMAL, LOW, LOW, MEDIUM, MEDIUM, HIGH, HIGH, URGENT, URGENT]
 
 
+def test_weights_sum_to_one():
+    assert sum(LAMBDA.values()) == pytest.approx(1.0)
+    assert set(LAMBDA) == set(MEASURES)
+
+
+def test_every_farm_has_all_five_behaviours(records):
+    assert BEHAVIOUR_MEASURES == ["walking", "eating", "lying", "drinking", "standing"]
+    coverage = records.groupby("farm")[[f"z_{m}" for m in BEHAVIOUR_MEASURES]].apply(lambda d: d.notna().mean())
+    assert (coverage == 1.0).all().all()
+
+
 def test_severity_rescales_missing_measures():
     row = {"record": 1.0}
-    for k in ["walking", "eating", "lying", "drinking", "temperature", "milk"]:
+    for k in MEASURES:
         row[f"z_{k}"] = np.nan
     row.update({"z_walking": -3.0, "z_eating": -3.0, "z_lying": 3.0})
     scored = add_levels(pd.DataFrame([row]))
@@ -55,6 +69,13 @@ def test_env_and_value_iteration(records):
     assert len(res) == 20 and res["hours_to_end"].max() <= 168
 
 
+def test_guard_puts_sickest_first():
+    props = pd.DataFrame({"cow_id": list("abc"), "level": [HIGH, URGENT, URGENT], "proposed_action": [VET] * 3,
+                          "vet_advantage": [0.9, 0.1, 0.2]})
+    out = SafetyGuard(vet_limit=2).review(props)
+    assert set(out.loc[out["final_action"] == VET, "cow_id"]) == {"b", "c"}
+
+
 def test_guard_caps_vet_calls():
     props = pd.DataFrame({"cow_id": list("abcd"), "proposed_action": [VET] * 4, "vet_advantage": [0.1, 0.9, 0.5, 0.2]})
     out = SafetyGuard(vet_limit=2).review(props)
@@ -74,3 +95,16 @@ def test_api_end_to_end():
         r = client.post("/api/assess", json={"record": True, "values": {"eating": 3.0, "walking": 1.5, "lying": 15}}).json()
         assert r["state"] in ("High", "Urgent") and r["recommendations"]
         assert client.post("/api/compare", json={"episodes": 10, "seeds": 1, "policies": ["r1"]}).status_code == 200
+
+
+def test_saved_system_evaluates_reproducibly():
+    from farmpulse.artifacts import available, load_artifacts
+    from farmpulse.evaluate import deterministic
+    if not available():
+        pytest.skip("no saved models")
+    deterministic()
+    art = load_artifacts()
+    assert art.test["farm"].isin(TEST_FARMS).all()
+    a = evaluate(art.P_test, art.test, art.dqn, [1000], 30)
+    b = evaluate(art.P_test, art.test, art.dqn, [1000], 30)
+    pd.testing.assert_frame_equal(a, b)

@@ -1,0 +1,10 @@
+# Direct dependencies. requirements.txt is the full pinned lock compiled from this file:
+#   uv pip compile requirements.in --universal --python-version 3.12 -o requirements.txt
+numpy==2.5.5
+pandas==3.1.2
+gymnasium==1.4.0
+fastapi==0.165.0
+pydantic==2.14.4
+uvicorn==0.55.0
+pytest==9.2.0
+httpx==0.29.0
