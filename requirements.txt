@@ -1,0 +1,6 @@
+numpy>=1.26
+pandas>=2.1
+gymnasium>=0.29
+fastapi>=0.110
+uvicorn[standard]>=0.29
+# torch is installed separately (CPU wheel) in the Dockerfile; locally: pip install torch

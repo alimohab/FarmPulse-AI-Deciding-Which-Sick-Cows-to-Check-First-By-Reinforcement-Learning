@@ -1,0 +1,12 @@
+services:
+  farmpulse:
+    build:
+      context: .
+      args:
+        TRAIN_STEPS: "40000"
+        TRAIN_SEEDS: "1"
+        DATA_SOURCE: auto
+    image: farmpulse-cow-simulator:latest
+    ports:
+      - "8000:8000"
+    restart: unless-stopped

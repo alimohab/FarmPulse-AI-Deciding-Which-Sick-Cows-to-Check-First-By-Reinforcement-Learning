@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FarmPulse · Cow Simulator</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 40 40" width="30" height="30" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#2f6f4f"/><path d="M6 21h7l3-7 5 14 4-10 2 3h7" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><b>FarmPulse</b><span>Which sick cow to check first · RL cow simulator</span></div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="herd" role="tab">Herd simulator</button>
+    <button class="tab" data-tab="assess" role="tab">Assess a cow</button>
+    <button class="tab" data-tab="model" role="tab">Model &amp; results</button>
+  </nav>
+  <div class="source" id="source"></div>
+</header>
+
+<main>
+<!-- ============================================================ HERD -->
+<section id="tab-herd" class="panel active">
+  <div class="controls card">
+    <label>Decision policy
+      <select id="policy"></select>
+    </label>
+    <label>Cows from
+      <select id="pool">
+        <option value="test">Farm 4 (held out)</option>
+        <option value="train">Training farms</option>
+      </select>
+    </label>
+    <label>Herd size <input id="size" type="number" min="1" max="40" value="12"></label>
+    <label>Vet calls per round <input id="vetLimit" type="number" min="0" max="40" value="2"></label>
+    <label class="check"><input id="continuous" type="checkbox" checked> New cases keep arriving</label>
+    <div class="btns">
+      <button id="newHerd" class="primary">New herd</button>
+      <button id="stepBtn" title="Advance 6 hours">Step 6 h</button>
+      <button id="dayBtn" title="Advance 24 hours">+1 day</button>
+      <button id="playBtn">▶ Play</button>
+      <label class="speed">Speed <input id="speed" type="range" min="150" max="1500" step="50" value="600"></label>
+    </div>
+  </div>
+
+  <div class="herd-layout">
+    <div>
+      <div class="stats" id="stats"></div>
+      <div class="pen card" id="pen"></div>
+      <p class="hint">Click a cow to see her readings and what the agent thinks. Every 6 hours, each cow whose last action has run its course gets a new decision; the safety guard then caps vet calls per round. You can overrule the agent for any cow that is due.</p>
+    </div>
+    <aside>
+      <div class="card" id="detail"><p class="muted">Select a cow.</p></div>
+      <div class="card">
+        <h3>Event log</h3>
+        <ul class="events" id="events"></ul>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============================================================ ASSESS -->
+<section id="tab-assess" class="panel">
+  <div class="assess-layout">
+    <form class="card" id="assessForm">
+      <h3>Today's readings (last 24 h)</h3>
+      <p class="muted small">Each reading is compared with a typical healthy cow as a z-score. A flag is raised at |z| &gt; 2 in the bad direction. Leave a box empty if that sensor isn't fitted.</p>
+      <div id="assessInputs"></div>
+      <label class="check"><input type="checkbox" id="aRecord"> Health event recorded in the last 24 h (lameness, mastitis, LPS, acidosis, other)</label>
+      <div class="row2">
+        <label>Hours since flagged <input type="number" id="aHours" value="0" min="0" max="168" step="6"></label>
+        <label>Vet calls so far <input type="number" id="aVets" value="0" min="0" max="10"></label>
+      </div>
+      <div class="btns"><button class="primary" type="submit">Assess</button>
+        <button type="button" id="presetSick">Example: sick cow</button>
+        <button type="button" id="presetMild">Example: mild</button>
+        <button type="button" id="presetHealthy">Example: healthy</button></div>
+    </form>
+    <div class="card" id="assessOut"><p class="muted">Enter readings and press Assess.</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ MODEL -->
+<section id="tab-model" class="panel">
+  <div class="model-grid">
+    <div class="card wide">
+      <h3>The MDP</h3>
+      <p>One episode is one suspicious cow, from being flagged until she recovers (Normal) or 7 days pass. Her <b>severity score</b> S (0–10) combines her medical record (weight β = 0.5) with flags on up to six measures and sets her <b>state</b>: Low, Medium, High or Urgent. Every decision the agent picks one of three <b>actions</b>: call the vet (works over 12 h), monitor again in 6 h, or monitor again in 24 h. The <b>reward</b> per 6 h step is +1 for getting better, −1 for getting worse, plus a welfare cost for time in Medium/High/Urgent, minus the action's cost. Discount γ = 0.95.</p>
+    </div>
+    <div class="card"><h3>Natural course P(s′|s), training farms</h3><div id="pTrain" class="heat"></div></div>
+    <div class="card"><h3>With a vet call, first 6 h</h3><div id="pVet" class="heat"></div></div>
+    <div class="card"><h3>Natural course, farm 4 (held out)</h3><div id="pTest" class="heat"></div></div>
+    <div class="card wide"><h3>Value iteration: the exact best policy</h3><div id="viTable"></div></div>
+    <div class="card wide"><h3>Training curves (greedy policy on fixed training episodes)</h3><canvas id="curve" height="260"></canvas></div>
+    <div class="card wide"><h3>Held-out evaluation on farm 4</h3><div id="heldout"></div></div>
+    <div class="card wide">
+      <h3>Run your own comparison</h3>
+      <div class="btns">
+        <select id="cmpPool"><option value="test">Farm 4 (held out)</option><option value="train">Training farms</option></select>
+        <label>Episodes per seed <input type="number" id="cmpEp" value="150" min="10" max="500"></label>
+        <label>Seeds <input type="number" id="cmpSeeds" value="3" min="1" max="10"></label>
+        <button class="primary" id="cmpBtn">Run</button>
+      </div>
+      <div id="cmpOut"></div>
+    </div>
+    <div class="card wide"><h3>Data</h3><div id="dataInfo"></div></div>
+  </div>
+</section>
+</main>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
