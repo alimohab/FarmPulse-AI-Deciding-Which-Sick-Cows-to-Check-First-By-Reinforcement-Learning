@@ -2,9 +2,7 @@
 .venv
 venv
 **/__pycache__
+**/*.pyc
 .pytest_cache
-models
-notebooks
-tests
-*.md
-!README.md
+results
+*.pkl

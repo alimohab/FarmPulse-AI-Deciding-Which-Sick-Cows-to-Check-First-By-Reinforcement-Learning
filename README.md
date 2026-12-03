@@ -1,103 +1,107 @@
 # FarmPulse AI: deciding which sick cows to check first, with reinforcement learning
 
-A local, Dockerised **cow simulator web app** built from the notebook
-[`notebooks/farmpulse_rl_agent_final.ipynb`](notebooks/farmpulse_rl_agent_final.ipynb).
-The MDP, the Gymnasium environment, the from-scratch **Double DQN** and **PPO** agents, the
-value-iteration planner, the rule baselines and the safety guard are the notebook's code,
-moved into the `farmpulse` Python package; a FastAPI backend and a plain HTML/JS front end
-put a herd of simulated cows on screen.
+DSAI 402 project. A herd-health agent decides, for each suspicious cow, whether to **call the
+vet**, **monitor again in 6 hours** or **monitor again in 24 hours**, and a safety guard turns
+those decisions into a priority list the farm can act on. Two agents, **Double DQN** and
+**PPO**, are written from scratch in PyTorch and checked against the **exact optimum**
+(value iteration) and non-RL rules, including the fixed rule **R1**.
+
+This repository is the project packaged as a Docker image: the code, the trained weights, the
+test data and a cow-simulator web app. Running the image loads the saved agents, evaluates
+them on the held-out farm, prints the numbers, and then serves the simulator. Nothing is
+trained at run time. The original Kaggle notebook is in [`notebooks/`](notebooks/).
 
 ## Run it
 
-### Docker
-
 ```bash
-docker compose up --build
-# or
-docker build -t farmpulse-cow-simulator .
-docker run --rm -p 8000:8000 farmpulse-cow-simulator
+docker pull <user>/dsai402-2627-<team-name>:final
+docker run --rm -p 8000:8000 <user>/dsai402-2627-<team-name>:final
 ```
 
-Open <http://localhost:8000>. The image trains the agents while it builds (40,000 steps per
-agent, about 2 minutes on a laptop CPU), so the container starts instantly. For the
-notebook's full setting:
+The evaluation prints in about a minute on one CPU core; then open <http://localhost:8000>
+(Ctrl+C stops it). `-p 8000:8000` is only needed for the web app. Other commands:
+`evaluate` (print and exit), `evaluate --quick`, `serve`, `test`; see
+[SUBMISSION.md](SUBMISSION.md), which also maps every rubric item to this repository.
+
+Without Docker (Python 3.12):
 
 ```bash
-docker build --build-arg TRAIN_STEPS=150000 --build-arg TRAIN_SEEDS=3 -t farmpulse-cow-simulator .
+pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt
+python -m farmpulse.evaluate      # held-out evaluation of the saved agents
+uvicorn app.main:app --port 8000  # the simulator
+pytest                            # tests
+python -m farmpulse.train         # retrain (150k steps x 3 seeds per agent, ~20 min); overwrites models/
 ```
 
-### Without Docker
+## The MDP
 
-```bash
-python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install torch --index-url https://download.pytorch.org/whl/cpu
-pip install -r requirements-dev.txt
-python -m farmpulse.train                          # writes models/
-uvicorn app.main:app --port 8000
-pytest                                             # 7 tests
-```
+| | |
+|---|---|
+| **Episode** | One suspicious cow, from being flagged until she recovers or 7 days (28 steps of 6 h) pass |
+| **Measures** | Five behaviours on every cow: **walking, eating, lying, drinking, standing** (hours per day over the last 24 h); farm 5 also has core body temperature and milk yield. Each is a robust z-score against the cow's own previous days |
+| **Severity score** | S = 10 [β·m + (1−β)·Σλₖxₖ / Σλₖ], β = 0.5, m = medical record in the last 24 h, xₖ = 1 when measure k moves past τ = 2 in the sick direction (eating, walking, drinking, standing, milk fall; lying, temperature rise). λ: eating 0.22, temperature 0.20, drinking 0.14, walking 0.12, lying 0.12, milk 0.12, standing 0.08 |
+| **States** | Normal (S < 1, terminal), Low (< 3), Medium (< 6), High (< 8), Urgent |
+| **Observation** | 26 numbers: state one-hot, S, record, 7 flags, 7 z-scores, which optional sensors exist, time in case, vet calls so far |
+| **Actions** | Call vet + save record (12 h), monitor 6 h, monitor 24 h |
+| **Transitions** | Estimated from consecutive 6-hour snapshots; a vet call moves the cow down one level with probability 0.05/0.2/0.6/0.8 (Low..Urgent) in the first 6 h |
+| **Reward** | +1 better, −1 worse, 0 same per 6 h step, plus welfare cost (0, −0.15, −0.5, −1 in Low..Urgent), minus action cost (vet 0.3, 6 h 0.05, 24 h 0); γ = 0.95 |
+| **Split** | Farms 1, 2, 3 and 5 for training; farm 4 held out for testing |
+| **Safety guard** | At most 2 vet calls per review, sickest cows first, then the largest Q(vet) − Q(monitor); the rest are re-checked in 6 h; every vet call needs a person's approval |
 
-## What's in the app
+## Results
 
-**Herd simulator.** A pen of flagged cows from held-out farm 4 (or the training farms).
-Every tick is 6 hours. Each cow whose last action has run its course (vet 12 h, monitor 6 h,
-monitor 24 h) gets a new decision from the chosen policy: Double DQN, PPO, value iteration,
-the R1 rule, always/never vet, or random. The **safety guard** then reviews the round: at
-most *N* vet calls go through, ranked by Q(vet) − best monitor Q, and the rest become
-"monitor 6 h". Cows move between Low / Medium / High / Urgent / Normal with the transition
-matrices estimated from the data. Click a cow to see her sensor readings with z-scores and
-flags, her state over time, the agent's Q-values, and her decisions; you can overrule the
-agent for any cow that is due. Closed cases (recovered, or 7 days) are replaced by new ones.
+RESULTS_PLACEHOLDER
 
-**Assess a cow.** Type in a cow's last-24-hour readings and whether a health event was
-recorded; the app computes her severity score and state with the notebook's formula and
-shows what each policy would do, with their Q-values or action probabilities.
+## Model selection and reproducibility
 
-**Model & results.** The transition matrices (natural course, with a vet call, farm 4),
-the value-iteration table, the training curves against R1 and the exact optimum, the
-held-out evaluation on farm 4, and a button to run your own comparison.
+- Each training run (3 seeds per agent, 150,000 decisions each) scores its greedy policy on
+  fixed episodes from the **training** farms every 10,000 steps and keeps its best
+  checkpoint; the deployed agent is the seed with the best training-farm score. Farm 4 is
+  never used to choose weights, so its numbers are an honest test.
+- Every random draw is seeded; inference uses one thread and deterministic kernels; the
+  test data ships as `models/records.csv.gz`; `requirements.txt` pins every package. The
+  evaluation ends with a checksum of the per-seed results: the same checksum means the
+  same numbers.
 
 ## Data
 
-The notebook merges two open datasets: **INRAE** (doi 10.15454/52J8YS, 386 cows on 4 farms)
-and **MmCows** (Purdue, 10 cows, an 18 GB archive). Neither ships with this repository.
+The notebook merges **INRAE** (doi 10.15454/52J8YS, 386 cows, 4 farms) and **MmCows**
+(Purdue, 10 cows; 18 GB). Neither ships in this repository, so the default build uses a
+**simulated herd** in the notebook's format (`farmpulse/data.py`): each cow has a hidden
+illness course, and sick cows drift from their own baseline in the direction the score
+flags, with medical records more likely the sicker she is. Everything downstream (score,
+states, transitions, agents, evaluation) is the notebook's code. The numbers above are
+therefore results on the simulated herd, and the app labels them *synthetic data*.
 
-* **Default: synthetic herd.** `farmpulse/data.py` generates cow snapshots with exactly the
-  notebook's columns (walking, eating, lying, plus drinking, temperature and milk for
-  farm 5), from a hidden illness course per cow. The severity score, states, transition
-  matrices, agents and evaluation run unchanged on it. The app labels it *synthetic data*;
-  its numbers are a demonstration, not the project's results.
-* **Real INRAE data.** Run `python -m farmpulse.download` (or
-  `python -m farmpulse.download dataverse_files.zip`), which puts the four farm CSVs in
-  `data/inrae_main/`. Training then uses them automatically (`--source inrae` to insist).
-  For Docker, download first and build with `--build-arg DATA_SOURCE=inrae`; the `data/`
-  folder is copied into the image. MmCows processing (the behaviour classifier on 15-second
-  positions) stays in the notebook.
-
-Environment variables: `FARMPULSE_DATA` (`auto` | `synthetic` | `inrae`),
-`FARMPULSE_DATA_DIR` (default `data/`), `FARMPULSE_MODEL_DIR` (default `models/`).
+To use the real INRAE data: `python -m farmpulse.download` (or
+`python -m farmpulse.download dataverse_files.zip`), then `python -m farmpulse.train`, then
+rebuild the image. INRAE records walking, eating and lying only; drinking and standing
+come from MmCows' behaviour classifier, which stays in the notebook.
 
 ## Layout
 
 ```
-farmpulse/      config.py (MDP parameters) · data.py (records, severity score, synthetic herd)
-                mdp.py (transitions, reward, value iteration) · env.py (CowCaseEnv)
-                policies.py (baselines, evaluation) · agents.py (Double DQN, PPO)
-                guard.py (safety guard) · train.py (CLI) · download.py (INRAE)
-app/            main.py (FastAPI) · static/ (index.html, app.js, style.css)
-notebooks/      the original Kaggle notebook
-tests/          core MDP checks and an end-to-end API test
+farmpulse/   config.py (MDP parameters) · data.py (records, severity score, simulated herd)
+             mdp.py (transitions, reward, value iteration) · env.py (CowCaseEnv, Gymnasium)
+             policies.py (baselines) · agents.py (Double DQN, PPO) · guard.py (safety guard)
+             train.py · evaluate.py · artifacts.py (saved system) · download.py (INRAE)
+app/         main.py (FastAPI) · static/ (simulator UI)
+models/      double_dqn.pt, ppo.pt (deployed), *_seed{0,1,2}.pt, *_curve.csv, meta.json, records.csv.gz
+notebooks/   the original notebook        tests/   MDP checks, API and reproducibility tests
+scripts/     publish.ps1 / publish.sh (multi-arch build and push to Docker Hub)
 ```
 
-## API
+## Web app
 
-| Method | Path | What it does |
-|---|---|---|
-| GET | `/api/meta` | matrices, value iteration, held-out results, curves, policies |
-| POST | `/api/herd` | start a herd `{policy, pool, size, vet_limit, continuous, seed}` |
-| POST | `/api/herd/{id}/step` | advance `{steps, overrides: {slot: action}, policy, vet_limit}` |
-| POST | `/api/assess` | score one cow `{record, values, hours_in_case, vet_calls}` |
-| POST | `/api/compare` | evaluate policies `{pool, policies, seeds, episodes}` |
-| GET | `/api/health` | liveness |
+- **Herd simulator**: a pen of flagged cows on a 6-hour clock. Pick the policy (Double DQN,
+  PPO, value iteration, R1, always/never vet, random); the guard reviews each round. Click a
+  cow for her readings, z-scores and flags, her state over time, the agent's Q-values and
+  her decisions; overrule the agent for any cow that is due.
+- **Assess a cow**: type one cow's last-24-hour readings and get her score, state and what
+  each policy would do.
+- **Model & results**: transition matrices, value iteration, training curves, held-out
+  results, and your own comparison runs.
 
-Actions: 0 = call vet + save record, 1 = monitor 6 h, 2 = monitor 24 h.
+API: `GET /api/meta`, `POST /api/herd`, `POST /api/herd/{id}/step`, `POST /api/assess`,
+`POST /api/compare`, `GET /api/health`. Actions: 0 = vet, 1 = monitor 6 h, 2 = monitor 24 h.

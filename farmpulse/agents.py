@@ -1,4 +1,11 @@
-"""Double DQN and PPO written from scratch in PyTorch (notebook sections 30-35)."""
+"""Double DQN and PPO written from scratch in PyTorch (notebook sections 30-35).
+
+Model selection: every ``eval_every`` steps the greedy policy is scored on fixed episodes
+from the *training* farms, and each run keeps the weights with the best score (early
+stopping on a validation set). The held-out test farm is never used to choose weights.
+"""
+import copy
+
 import numpy as np
 import pandas as pd
 import torch
@@ -12,7 +19,7 @@ from .policies import evaluate
 DEVICE = torch.device("cpu")
 
 EVAL_EVERY = 10_000
-EVAL_SEEDS_TRAIN = [21]
+EVAL_SEEDS_TRAIN = [21, 22]
 EVAL_EPISODES_TRAIN = 300
 
 DQN_CONFIG = {
@@ -131,6 +138,7 @@ def train_double_dqn(cfg, seed, P_train, train_records, log=print):
     agent.buffer = ReplayBuffer(cfg["buffer_size"], OBS_DIM)
     obs, _ = env.reset()
     ep_return, ep_disc, episodes, evals, losses = 0.0, 1.0, [], [], []
+    best = (-np.inf, None, 0)
     for step in range(1, cfg["total_steps"] + 1):
         agent.steps = step
         action = agent.act(obs, greedy=False)
@@ -152,6 +160,11 @@ def train_double_dqn(cfg, seed, P_train, train_records, log=print):
             evals.append({"step": step, "return": score, "epsilon": agent.epsilon(),
                           "loss": float(np.mean(losses[-500:])) if losses else np.nan})
             log(f"  DQN seed {seed} | {step:>7} steps | eval return {score:7.3f} | eps {agent.epsilon():.2f}")
+            if score > best[0]:
+                best = (score, copy.deepcopy(agent.q.state_dict()), step)
+    agent.q.load_state_dict(best[1])
+    agent.best_score, agent.best_step = float(best[0]), best[2]
+    log(f"  DQN seed {seed} | keeping weights from step {best[2]} (training-farm score {best[0]:.3f})")
     agent.buffer = None
     return agent, pd.DataFrame(episodes), pd.DataFrame(evals)
 
@@ -237,6 +250,7 @@ def train_ppo(cfg, seed, P_train, train_records, log=print):
     agent = PPOAgent(cfg, seed)
     obs, _ = env.reset()
     ep_return, ep_disc, episodes, evals, last = 0.0, 1.0, [], [], {}
+    best = (-np.inf, None, 0)
     step = 0
     while step < cfg["total_steps"]:
         buf = {k: [] for k in ["obs", "actions", "log_probs", "values", "rewards", "discounts", "dones"]}
@@ -264,6 +278,8 @@ def train_ppo(cfg, seed, P_train, train_records, log=print):
                 score = training_score(agent, P_train, train_records)
                 evals.append({"step": step, "return": score, **last})
                 log(f"  PPO seed {seed} | {step:>7} steps | eval return {score:7.3f}")
+                if score > best[0]:
+                    best = (score, copy.deepcopy(agent.net.state_dict()), step)
         with torch.no_grad():
             last_value = agent.net.value(to_tensor(obs)).item()
         arr = {k: np.array(v, dtype=np.float32) for k, v in buf.items() if k != "obs"}
@@ -272,18 +288,23 @@ def train_ppo(cfg, seed, P_train, train_records, log=print):
                             arr["log_probs"], adv, returns)
     score = training_score(agent, P_train, train_records)
     evals.append({"step": step, "return": score, **last})
+    if score > best[0]:
+        best = (score, copy.deepcopy(agent.net.state_dict()), step)
+    agent.net.load_state_dict(best[1])
+    agent.best_score, agent.best_step = float(best[0]), best[2]
+    log(f"  PPO seed {seed} | keeping weights from step {best[2]} (training-farm score {best[0]:.3f})")
     return agent, pd.DataFrame(episodes), pd.DataFrame(evals)
 
 
 def load_dqn(path):
     agent = DoubleDQNAgent(DQN_CONFIG, 0)
-    agent.q.load_state_dict(torch.load(path, map_location=DEVICE))
+    agent.q.load_state_dict(torch.load(path, map_location=DEVICE, weights_only=True))
     agent.q.eval()
     return agent
 
 
 def load_ppo(path):
     agent = PPOAgent(PPO_CONFIG, 0)
-    agent.net.load_state_dict(torch.load(path, map_location=DEVICE))
+    agent.net.load_state_dict(torch.load(path, map_location=DEVICE, weights_only=True))
     agent.net.eval()
     return agent
