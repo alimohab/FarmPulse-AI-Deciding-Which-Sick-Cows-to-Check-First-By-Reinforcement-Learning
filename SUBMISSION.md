@@ -1,18 +1,18 @@
 # Submission checklist (DSAI 402, project submission rubric)
 
-Replace `<user>` with your Docker Hub username and `<team-name>` with your team name.
+Docker Hub user `aliabozekry`, team 4 (`team4`): image `aliabozekry/dsai402-2627-team4:final`.
 
 ## 1. Docker image (due Dec 14)
 
 | Rubric requirement | How this repository meets it |
 |---|---|
-| Repository `dsai402-2627-<team-name>`, tag `final` | `scripts/publish.ps1 -DockerUser <user> -Team <team-name>` builds and pushes exactly that name |
+| Repository `dsai402-2627-team4`, tag `final` | `scripts/publish.ps1 -DockerUser aliabozekry -Team team4` builds and pushes exactly that name |
 | Private, three instructors with read access | Manual, on Docker Hub (steps below) |
 | Code, trained weights and README inside the image | `farmpulse/`, `app/`, `models/` (weights, test data, training curves), `README.md`, `SUBMISSION.md`, the notebook and the tests are all copied in (`Dockerfile`) |
 | Running the image loads the system and runs it, no training | The default command loads the saved agents, evaluates them on the held-out farm, prints the numbers, then serves the cow simulator. Nothing is trained |
-| One default command | `docker run --rm -p 8000:8000 <user>/dsai402-2627-<team-name>:final` (the `-p` only matters for opening the web app) |
+| One default command | `docker run --rm -p 8000:8000 aliabozekry/dsai402-2627-team4:final` (the `-p` only matters for opening the web app) |
 | CPU only, laptop without GPU | CPU-only PyTorch wheel; built for `linux/amd64` and `linux/arm64` (Apple silicon) |
-| Evaluation under 5 minutes | The full evaluation (7 policies x 10 seeds x 300 cases, plus the analyses) takes about a minute |
+| Evaluation under 5 minutes | The full evaluation (7 policies x 10 seeds x 300 cases, plus the analyses) takes 10–40 s (10 s in the container) |
 | Pinned versions, fixed seeds, same numbers on every machine | `requirements.txt` pins every package (compiled lock), `torch==2.15.0` and `python:3.12-slim`; all seeds are fixed; inference runs on one thread with deterministic kernels; the test data ships in `models/records.csv.gz`. The run ends with a **results checksum**: the same checksum means the same numbers |
 
 ### Steps
@@ -20,15 +20,16 @@ Replace `<user>` with your Docker Hub username and `<team-name>` with your team 
 1. Install Docker Desktop and sign in: `docker login`.
 2. From the repository folder:
    ```powershell
-   .\scripts\publish.ps1 -DockerUser <user> -Team <team-name>
+   .\scripts\publish.ps1 -DockerUser aliabozekry -Team team4
    ```
 3. On hub.docker.com: open the repository, **Settings → Visibility → Private**; then **Settings → Collaborators** and add the three instructor usernames (announced later).
 4. Test on a clean machine (another laptop, or after `docker system prune -a`):
    ```powershell
-   docker pull <user>/dsai402-2627-<team-name>:final
-   docker run --rm -p 8000:8000 <user>/dsai402-2627-<team-name>:final
+   docker pull aliabozekry/dsai402-2627-team4:final
+   docker run --rm -p 8000:8000 aliabozekry/dsai402-2627-team4:final
    ```
-   Check that the checksum on the last line matches the one in `README.md`, and open <http://localhost:8000>.
+   The last evaluation line must read `results checksum 29d45e3b59f0de84` (the value in
+   `README.md`). Then open <http://localhost:8000>.
 
 ### Other commands in the image
 
@@ -42,11 +43,11 @@ docker run --rm -e FARMPULSE_SERVE=0 <image> # default evaluation, then exit
 
 ## 2. Moodle PDF (due Sat Dec 20)
 
-- Docker Hub link: `https://hub.docker.com/r/<user>/dsai402-2627-<team-name>`
+- Docker Hub link: `https://hub.docker.com/r/aliabozekry/dsai402-2627-team4`
 - Commands:
   ```
-  docker pull <user>/dsai402-2627-<team-name>:final
-  docker run --rm -p 8000:8000 <user>/dsai402-2627-<team-name>:final
+  docker pull aliabozekry/dsai402-2627-team4:final
+  docker run --rm -p 8000:8000 aliabozekry/dsai402-2627-team4:final
   ```
 - Final report, slides, mentor comment (section 4).
 

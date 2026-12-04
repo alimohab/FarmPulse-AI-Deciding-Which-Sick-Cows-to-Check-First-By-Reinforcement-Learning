@@ -1,6 +1,5 @@
 # FarmPulse AI: deciding which sick cows to check first, with reinforcement learning
-
-DSAI 402 project. A herd-health agent decides, for each suspicious cow, whether to **call the
+A herd-health agent decides, for each suspicious cow, whether to **call the
 vet**, **monitor again in 6 hours** or **monitor again in 24 hours**, and a safety guard turns
 those decisions into a priority list the farm can act on. Two agents, **Double DQN** and
 **PPO**, are written from scratch in PyTorch and checked against the **exact optimum**
@@ -14,11 +13,12 @@ trained at run time. The original Kaggle notebook is in [`notebooks/`](notebooks
 ## Run it
 
 ```bash
-docker pull <user>/dsai402-2627-<team-name>:final
-docker run --rm -p 8000:8000 <user>/dsai402-2627-<team-name>:final
+docker pull aliabozekry/dsai402-2627-team4:final
+docker run --rm -p 8000:8000 aliabozekry/dsai402-2627-team4:final
 ```
 
-The evaluation prints in about a minute on one CPU core; then open <http://localhost:8000>
+The evaluation prints in under a minute on one CPU core (CPU only, no GPU, no training) and
+ends with `results checksum 29d45e3b59f0de84`; then open <http://localhost:8000>
 (Ctrl+C stops it). `-p 8000:8000` is only needed for the web app. Other commands:
 `evaluate` (print and exit), `evaluate --quick`, `serve`, `test`; see
 [SUBMISSION.md](SUBMISSION.md), which also maps every rubric item to this repository.
@@ -51,7 +51,78 @@ python -m farmpulse.train         # retrain (150k steps x 3 seeds per agent, ~20
 
 ## Results
 
-RESULTS_PLACEHOLDER
+Output of the image's default command (`python -m farmpulse.evaluate`): the deployed agents on
+held-out **farm 4** (60 cows, 14,400 snapshots), 10 seeds × 300 cases = 3,000 cases per
+policy, with the same random draws for every policy (paired). ± is the 95% CI half-width over
+the 10 seeds. The run ends with **`results checksum 29d45e3b59f0de84`**: if you get the same
+checksum, you got the same numbers.
+
+| Policy | Discounted return | Recovered in 7 days | Vet calls per case | Hours in Urgent | Times worsened |
+|---|---|---|---|---|---|
+| **PPO** | **−1.412 ± 0.162** | 0.989 | 3.43 | 9.6 | 1.24 |
+| **Double DQN** | **−1.485 ± 0.191** | 0.984 | 3.20 | 10.2 | 1.34 |
+| Value iteration (exact optimum of the training-farm model) | −1.442 ± 0.177 | 0.989 | 3.47 | 9.8 | 1.26 |
+| Always call the vet | −1.485 ± 0.157 | 0.991 | 3.73 | 9.7 | 1.25 |
+| Rule R1 (Low → 24 h, Medium/High → 6 h, Urgent → vet) | −2.809 ± 0.223 | 0.951 | 2.33 | 16.1 | 2.18 |
+| Random | −3.053 ± 0.207 | 0.944 | 1.53 | 24.0 | 1.60 |
+| Never call the vet | −3.954 ± 0.289 | 0.886 | 0.00 | 34.8 | 1.71 |
+
+**Against the farm rule R1** (paired difference, mean [95% CI]):
+
+| | Double DQN | PPO | Value iteration |
+|---|---|---|---|
+| Discounted return | +1.324 [+1.197, +1.451] | +1.398 [+1.275, +1.521] | +1.367 [+1.247, +1.487] |
+| Recovered in 7 days | +0.033 [+0.022, +0.044] | +0.038 [+0.030, +0.046] | +0.038 [+0.030, +0.046] |
+| Hours in Urgent | −5.9 [−6.4, −5.3] | −6.5 [−7.1, −5.8] | −6.2 [−6.8, −5.7] |
+| Vet calls per case | +0.87 [+0.78, +0.96] | +1.10 [+1.00, +1.20] | +1.14 [+1.05, +1.22] |
+
+**Where the agents work and where they fail** (return by the state the cow starts in, and the
+most common action per state over real snapshots):
+
+| Start state | R1 | Optimum | Double DQN | PPO |
+|---|---|---|---|---|
+| Medium | −1.35 | −0.24 | **−0.53** | −0.30 |
+| High | −3.14 | −1.21 | −1.22 | −1.05 |
+| Urgent | −3.43 | −2.45 | −2.36 | −2.43 |
+
+| State | Optimum | R1 | Double DQN | PPO |
+|---|---|---|---|---|
+| Low | monitor 24 h | monitor 24 h | monitor 6 h (81%) | monitor 6 h (75%) |
+| Medium | vet (100%) | monitor 6 h | vet (**46%**) | vet (98%) |
+| High | vet | monitor 6 h | vet (100%) | vet (100%) |
+| Urgent | vet | vet | vet (100%) | vet (100%) |
+
+- **Both agents learn close to the exact optimum** and far above R1, random and never-vet:
+  about +1.3 to +1.4 return per case, 3–4 more recoveries per 100 cows and about 6 fewer hours in
+  Urgent, for about one more vet call per case. PPO, Double DQN, the optimum and always-vet
+  overlap within their confidence intervals. PPO is slightly above value iteration, but
+  inside the noise; value iteration is optimal for the training farms' transition model, not
+  exactly for farm 4.
+- **They work** for High and Urgent cows: both call the vet every time, as the optimum does,
+  and match or beat its return there.
+- **They fail on Medium cows**, where the optimum's advantage of the vet over a 6 h check is
+  small. Double DQN calls the vet for only 46% of Medium snapshots and loses most of its
+  return there (−0.53 vs −0.24). PPO calls it 98% of the time and nearly matches the
+  optimum. Both agents also re-check Low cows after 6 h where the optimum waits 24 h, which
+  costs only the small 6 h monitoring cost.
+- **Always-vet is a strong baseline** on this herd, because the optimum is close to "vet
+  unless Low". That is a property of the simulated herd, not of the agents. The agents save
+  0.3–0.5 vet calls per case compared with it at the same return.
+- **Seeds**: held-out return across the 3 training seeds ranges from −1.24 to −1.29 for
+  Double DQN and −1.19 to −1.32 for PPO (3 seeds × 100 cases each). The deployed seed is
+  picked on the training farms, so it is not necessarily the best one on farm 4.
+- **Safety guard at farm 4's busiest moment** (2024-04-17 23:00, 20 flagged cows): Double DQN
+  proposes 12 vet calls. The guard keeps the 2 sickest (cows 4_17 and 4_20, both Urgent with
+  S = 10) for human approval and turns the other 10 into a 6 h re-check. The full list is
+  `results/priority_action_review.csv`.
+- **Cost of inference**: one 26 → 64 → 64 → 3 MLP (6,083 parameters), about 0.15 ms per cow
+  on one CPU thread. The whole evaluation takes about 10 s in the container (about 40 s natively on Windows).
+- All numbers come from the **simulated herd** (see *Data* below).
+
+Every table is also written to `results/`: `heldout_per_seed.csv`, `heldout_summary.csv`,
+`paired_vs_r1.csv`, `by_start_state.csv`, `learned_policies.csv`,
+`priority_action_review.csv`. Training curves are in `models/*_curve.csv` and in the web app's
+**Model & results** tab.
 
 ## Model selection and reproducibility
 
