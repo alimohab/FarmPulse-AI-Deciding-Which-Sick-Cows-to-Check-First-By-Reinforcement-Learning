@@ -1,6 +1,6 @@
 # Build the FarmPulse image for Intel/AMD and ARM (Apple silicon) laptops and push it to Docker Hub.
 #
-#   .\scripts\publish.ps1 -DockerUser <your-dockerhub-user> -Team <team-name>
+#   .\scripts\publish.ps1 -DockerUser aliabozekry -Team team4
 #
 # Needs Docker Desktop and `docker login` first. Creates <user>/dsai402-2627-<team>:final.
 # Then on Docker Hub: make the repository Private and add the three instructors under

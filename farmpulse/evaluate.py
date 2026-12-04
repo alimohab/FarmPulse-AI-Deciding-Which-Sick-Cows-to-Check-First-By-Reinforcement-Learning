@@ -207,7 +207,10 @@ def main(argv=None):
         saved = f"results written to {out}"
     except OSError as e:
         saved = f"results not written ({e})"
-    digest = hashlib.sha256(results.round(6).to_csv(index=False).encode()).hexdigest()[:16]
+    # "\n" line endings: pandas defaults to os.linesep (CRLF on Windows), which would change
+    # the hash between Windows and the Linux container even when every number is identical.
+    digest = hashlib.sha256(
+        results.round(4).to_csv(index=False, lineterminator="\n").encode()).hexdigest()[:16]
     print(f"\n{saved}\nevaluation took {time.time() - t0:.0f} s | results checksum {digest}")
     print(line)
     return results

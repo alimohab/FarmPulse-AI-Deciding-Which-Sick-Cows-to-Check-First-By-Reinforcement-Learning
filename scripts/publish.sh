@@ -1,6 +1,6 @@
 #!/bin/sh
 # Build the FarmPulse image for Intel/AMD and ARM (Apple silicon) laptops and push it to Docker Hub.
-#   ./scripts/publish.sh <your-dockerhub-user> <team-name>
+#   ./scripts/publish.sh aliabozekry team4
 # Needs Docker and `docker login` first. Creates <user>/dsai402-2627-<team>:final.
 set -e
 [ $# -eq 2 ] || { echo "usage: $0 <dockerhub-user> <team-name>"; exit 1; }

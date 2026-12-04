@@ -1,6 +1,6 @@
 services:
   farmpulse:
     build: .
-    image: ${DOCKERHUB_USER:-farmpulse}/dsai402-2627-${TEAM:-farmpulse}:final
+    image: ${DOCKERHUB_USER:-aliabozekry}/dsai402-2627-${TEAM:-team4}:final
     ports:
       - "8000:8000"
