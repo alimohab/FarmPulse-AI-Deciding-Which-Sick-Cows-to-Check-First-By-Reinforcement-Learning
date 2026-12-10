@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FarmPulse AI</title>
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="backdrop" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -63,7 +63,7 @@
     </section>
 
     <section data-panel="add" hidden>
-      <div class="banner" style="--photo: url('/img/cow.jpg'); --focus: center 48%"><div><h2>Add a cow</h2><p>Type what she did over the last few days. The site works out her level and asks each agent.</p></div></div>
+      <div class="banner" style="--photo: url('img/cow.jpg'); --focus: center 48%"><div><h2>Add a cow</h2><p>Type what she did over the last few days. The site works out her level and asks each agent.</p></div></div>
       <form id="cow-form" class="card" novalidate>
         <h2>Her behaviour, in hours per day</h2>
         <p class="note">She is compared with her own usual days, so use the same sensor for all of them. Give 3 to 7 earlier days. Drinking is optional.</p>
@@ -148,7 +148,7 @@
     </section>
 
     <section data-panel="about" hidden>
-      <div class="banner" style="--photo: url('/img/herd.jpg')"><div><h2>About the project</h2><p>What the agents learn, and what this site does not show.</p></div></div>
+      <div class="banner" style="--photo: url('img/herd.jpg')"><div><h2>About the project</h2><p>What the agents learn, and what this site does not show.</p></div></div>
       <div class="card prose">
         <h2>How it works</h2>
         <p>Behaviour records (eating, walking, lying) give each cow a priority level: Low, Medium, High or Urgent. The agents see that level and how long the case has lasted, and choose what to do. They learn in a simulator whose natural course of illness is counted from real cows.</p>
@@ -180,6 +180,6 @@
   </footer>
 
   <div id="tooltip" role="status" hidden></div>
-  <script src="/app.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

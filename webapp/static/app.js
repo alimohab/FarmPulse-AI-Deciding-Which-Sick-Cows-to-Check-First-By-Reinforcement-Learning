@@ -20,8 +20,10 @@ function svg(tag, attrs = {}, text) {
   return node;
 }
 
-async function api(path) {
-  const response = await fetch(path);
+async function api(path, options) {
+  // The published copy has no server: backend.js answers the same addresses in the browser.
+  if (window.LocalApi) return window.LocalApi(path, options);
+  const response = await fetch(path, options);
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || response.statusText);
   return data;
@@ -59,7 +61,7 @@ function legend(id, ids) {
 let suggestRequest = 0;
 async function updateSuggestions() {
   const mine = ++suggestRequest;
-  const data = await api(`/api/suggest?level=${state.level}&age=${state.age}`);
+  const data = await api(`api/suggest?level=${state.level}&age=${state.age}`);
   if (mine !== suggestRequest) return;
   drawCards($("suggestions"), data);
 }
@@ -128,13 +130,11 @@ async function submitCow(event) {
   $("cow-result").hidden = true;
   const days = [...$("days").children].map(readDay);
   try {
-    const response = await fetch("/api/score", {
+    const data = await api("api/score", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ previous: days.slice(0, -1), today: days.at(-1), age: $("cow-age").value }),
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || response.statusText);
     $("cow-level").textContent = `Level: ${data.level_name} (score ${data.score} out of 10)`;
     drawMeter($("cow-meter"), data.score);
     fillTable($("cow-measures"), ["Behaviour", "Today", "Her usual", "Difference (z)", "Counts as a change"],
@@ -177,7 +177,7 @@ async function updateSimulation() {
   $("run").disabled = true;
   $("sim-note").textContent = "Simulating...";
   try {
-    const data = await api(`/api/simulate?level=${state.level}&age=${state.age}&seed=${state.seed}`);
+    const data = await api(`api/simulate?level=${state.level}&age=${state.age}&seed=${state.seed}`);
     $("sim-note").textContent = `Example number ${state.seed}. Vet effect ${data.vet_effect}.`;
     const policies = Object.entries(data.policies);
     fillTable($("sim-average"), ["Policy", "Return", "Vet calls", "Days to normal", "Normal within 14 days"],
@@ -323,7 +323,7 @@ function drawResults(results) {
   ]));
 
   $("curves").replaceChildren(...ALGOS.map((algo) => el("figure", { style: "margin: 12px 0" },
-    el("figcaption", {}, NAMES[algo]), el("img", { src: `/figures/${algo}.png`, alt: `${NAMES[algo]} training curves`, loading: "lazy" }))));
+    el("figcaption", {}, NAMES[algo]), el("img", { src: `figures/${algo}.png`, alt: `${NAMES[algo]} training curves`, loading: "lazy" }))));
 }
 
 /* ---------- Wiring ---------- */
@@ -393,7 +393,7 @@ addEventListener("resize", moveTabLine);
 ageText();
 showTab("try");
 countUp();
-api("/api/results").then((results) => {
+api("api/results").then((results) => {
   drawResults(results);
   let shown = chartWidth(), timer;
   addEventListener("resize", () => {

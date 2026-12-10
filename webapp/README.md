@@ -27,6 +27,16 @@ docker build -f webapp/Dockerfile -t farmpulse-web .
 docker run --rm -p 127.0.0.1:8000:8000 farmpulse-web
 ```
 
+## Publish for free (GitHub Pages)
+
+GitHub Pages only serves files, so `build_static.py` makes a copy in `docs/` that needs no server. There, `browser/backend.js` answers in the visitor's browser what `server.py` answers locally. Suggestions and cow scoring are the same. Simulation averages differ very slightly, because the random numbers differ.
+
+```powershell
+python webapp/build_static.py
+```
+
+Run it again after changing the site or the models. Then publish `docs/`: in a repository's **Settings > Pages**, choose **Deploy from a branch**, `main`, `/docs`. Only the repository's admin can do this.
+
 ## API
 
 | Address | Returns |

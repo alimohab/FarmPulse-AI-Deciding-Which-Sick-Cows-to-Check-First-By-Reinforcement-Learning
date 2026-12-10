@@ -67,7 +67,7 @@ body {
 
 /* ---------- hero ---------- */
 .hero { position: relative; overflow: hidden; color: #fff; isolation: isolate; }
-.hero-photo { position: absolute; inset: 0; z-index: -2; background: #243b2a url("/img/hero.jpg") center 62% / cover; animation: slow-zoom 24s ease-in-out infinite alternate; }
+.hero-photo { position: absolute; inset: 0; z-index: -2; background: #243b2a url("img/hero.jpg") center 62% / cover; animation: slow-zoom 24s ease-in-out infinite alternate; }
 .hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(5, 14, 28, 0.62), rgba(5, 14, 22, 0.35) 45%, rgba(8, 20, 8, 0.82)); }
 @keyframes slow-zoom { to { transform: scale(1.12); } }
 .wrap { max-width: 1040px; margin: 0 auto; padding: 0 18px; }
