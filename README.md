@@ -148,6 +148,14 @@ The stronger the vet, the larger the gain over the rule, and the more often PPO 
 
 The commands are for PowerShell, from the repository folder, with Docker running. The `eval/`, `episodes/` and `run/` folders they create are local; don't commit them.
 
+### Web app
+
+A small website to try a cow, simulate a case and view the results. See [`webapp/README.md`](webapp/README.md).
+
+```powershell
+python webapp/server.py
+```
+
 ### Evaluate the saved models (Docker, no training)
 
 Each output zip contains a ready `docker/` folder. For PPO:

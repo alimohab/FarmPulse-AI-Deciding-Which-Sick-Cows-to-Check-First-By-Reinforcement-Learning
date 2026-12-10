@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FarmPulse AI</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"><i></i><i></i><i></i></div>
+  <header class="hero">
+    <div class="hero-photo" role="img" aria-label="Dairy cows grazing under a dark sky"></div>
+    <div class="wrap">
+      <span class="badge"><i></i>REINFORCEMENT LEARNING ON REAL FARM DATA</span>
+      <h1>FarmPulse AI</h1>
+      <svg class="pulse" viewBox="0 0 420 34" aria-hidden="true">
+        <path class="base" pathLength="100" d="M0 20H120l10-12 12 22 11-27 9 17h60l9-9 11 15 8-6h170"/>
+        <path pathLength="100" d="M0 20H120l10-12 12 22 11-27 9 17h60l9-9 11 15 8-6h170"/>
+      </svg>
+      <p>For a sick cow: call the vet now, or check her again later? Three reinforcement learning agents against the team's priority rule.</p>
+      <div class="cta">
+        <button type="button" data-go="try">Try a cow</button>
+        <button type="button" data-go="add">Add a cow</button>
+        <button type="button" data-go="results">See results</button>
+      </div>
+      <div class="stats">
+        <div class="stat" style="--i:0"><strong data-count="309">309</strong><span>cows in the data</span></div>
+        <div class="stat" style="--i:1"><strong data-count="39928">39,928</strong><span>sick cases</span></div>
+        <div class="stat" style="--i:2"><strong data-count="3">3</strong><span>learning agents</span></div>
+        <div class="stat" style="--i:3"><strong data-count="10">10</strong><span>seeds compared</span></div>
+      </div>
+    </div>
+  </header>
+
+  <nav>
+    <div id="tabs" class="wrap" role="tablist">
+      <button role="tab" data-tab="try" aria-selected="true">Try a cow</button>
+      <button role="tab" data-tab="add" aria-selected="false">Add a cow</button>
+      <button role="tab" data-tab="simulate" aria-selected="false">Simulate a case</button>
+      <button role="tab" data-tab="results" aria-selected="false">Results</button>
+      <button role="tab" data-tab="about" aria-selected="false">About and limits</button>
+      <span id="tab-line" aria-hidden="true"></span>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <p id="error" class="error" hidden></p>
+
+    <section id="state-picker" class="card picker">
+      <fieldset>
+        <legend>Priority level</legend>
+        <div id="levels" class="segmented"></div>
+      </fieldset>
+      <label class="age">
+        <span>Hours since she was last normal: <strong id="age-text"></strong></span>
+        <input id="age" type="range" min="0" max="168" step="6" value="42">
+      </label>
+    </section>
+
+    <section data-panel="try">
+      <div id="suggestions" class="grid"></div>
+      <p class="note">A suggestion only. Every vet call needs a person's approval.</p>
+    </section>
+
+    <section data-panel="add" hidden>
+      <div class="banner" style="--photo: url('/img/cow.jpg'); --focus: center 48%"><div><h2>Add a cow</h2><p>Type what she did over the last few days. The site works out her level and asks each agent.</p></div></div>
+      <form id="cow-form" class="card" novalidate>
+        <h2>Her behaviour, in hours per day</h2>
+        <p class="note">She is compared with her own usual days, so use the same sensor for all of them. Give 3 to 7 earlier days. Drinking is optional.</p>
+        <div class="row">
+          <span class="note">Fill with an example:</span>
+          <button type="button" data-example="healthy">Healthy</button>
+          <button type="button" data-example="eating">Eating less</button>
+          <button type="button" data-example="sick">Clearly sick</button>
+          <button type="button" data-example="severe">Very sick</button>
+        </div>
+        <div class="scroll"><table class="days">
+          <thead><tr><th>Day</th><th>Eating</th><th>Walking</th><th>Lying</th><th>Drinking</th></tr></thead>
+          <tbody id="days"></tbody>
+        </table></div>
+        <div class="row">
+          <button type="button" id="add-day">Add an earlier day</button>
+          <button type="button" id="remove-day">Remove one</button>
+        </div>
+        <label class="field">Hours since she was last normal (0 if this just started)
+          <input id="cow-age" type="number" min="0" max="168" step="6" value="0">
+        </label>
+        <button type="submit" class="primary">Get suggestion</button>
+        <p id="cow-error" class="error" role="alert" hidden></p>
+      </form>
+      <div id="cow-result" hidden>
+        <div class="card">
+          <h2 id="cow-level"></h2>
+          <div id="cow-meter"></div>
+          <div class="scroll"><table id="cow-measures"></table></div>
+        </div>
+        <div id="cow-suggestions" class="grid"></div>
+        <p class="note">A suggestion only. Every vet call needs a person's approval.</p>
+      </div>
+    </section>
+
+    <section data-panel="simulate" hidden>
+      <div class="row">
+        <button id="run" class="primary">Run a new case</button>
+        <span class="note" id="sim-note"></span>
+      </div>
+      <div class="card">
+        <h2>Average over many simulated futures</h2>
+        <div class="scroll"><table id="sim-average"></table></div>
+      </div>
+      <div class="card">
+        <h2>One example case</h2>
+        <p class="note">Each policy starts from the same cow. Each box is one decision.</p>
+        <div id="timelines"></div>
+      </div>
+    </section>
+
+    <section data-panel="results" hidden>
+      <div class="card">
+        <h2>Two actions against four</h2>
+        <p class="note">Return on held-out cows, mean of 10 seeds. Higher is better. The line shows the lowest and highest seed; the dashed line is the priority rule.</p>
+        <div id="chart-actions"></div>
+        <details><summary>Show as table</summary><div class="scroll"><table id="table-actions"></table></div></details>
+      </div>
+      <div class="card">
+        <h2>Where the agents beat the rule</h2>
+        <p class="note">Return by starting state, from the team's notebooks (3 seeds). PPO and Q-learning use 2 actions, Double DQN uses 4.</p>
+        <div class="legend" id="legend-state"></div>
+        <div id="chart-state"></div>
+        <details><summary>Show as table</summary><div class="scroll"><table id="table-state"></table></div></details>
+      </div>
+      <div class="card">
+        <h2>If the vet helps less or more</h2>
+        <p class="note">Return when each agent is retrained with a different vet effect (the main runs use 0.3). PPO and Q-learning give almost the same values, so their lines overlap.</p>
+        <div class="legend" id="legend-vet"></div>
+        <div id="chart-vet"></div>
+        <details><summary>Show as table</summary><div class="scroll"><table id="table-vet"></table></div></details>
+      </div>
+      <div class="card">
+        <h2>What each agent does in each state</h2>
+        <p class="note">Most common action over 10 seeds; the number is how many seeds agree.</p>
+        <div class="scroll"><table id="table-policy" class="policy"></table></div>
+      </div>
+      <div class="card">
+        <h2>Training curves</h2>
+        <div id="curves"></div>
+      </div>
+    </section>
+
+    <section data-panel="about" hidden>
+      <div class="banner" style="--photo: url('/img/herd.jpg')"><div><h2>About the project</h2><p>What the agents learn, and what this site does not show.</p></div></div>
+      <div class="card prose">
+        <h2>How it works</h2>
+        <p>Behaviour records (eating, walking, lying) give each cow a priority level: Low, Medium, High or Urgent. The agents see that level and how long the case has lasted, and choose what to do. They learn in a simulator whose natural course of illness is counted from real cows.</p>
+        <ul>
+          <li><strong>2 actions:</strong> call the vet, or monitor at the level's interval (Low 24 h, Medium 12 h, High 6 h).</li>
+          <li><strong>4 actions:</strong> call the vet, or check again in 6, 12 or 24 hours.</li>
+          <li><strong>Urgent</strong> cows always get the vet.</li>
+        </ul>
+        <h2>What this does not show</h2>
+        <ul>
+          <li>The vet's effect is an assumption (0.3 per 6 hours). Farm records cannot show it.</li>
+          <li>In the simulator, a check changes nothing by itself. It only gives a chance to react sooner.</li>
+          <li>For High cows sick more than a day, the simulator recovers more slowly than real cows did, so the gain there may be too large.</li>
+          <li>The proposal's daily check limit across a herd is not built yet. Each cow is decided alone.</li>
+          <li>This is not a validated veterinary tool.</li>
+        </ul>
+        <h2>Data</h2>
+        <p>INRAE dairy cow behaviour (<a href="https://doi.org/10.15454/52J8YS" rel="noopener" target="_blank">doi 10.15454/52J8YS</a>) and MmCows (Purdue, CC BY-NC-SA 4.0).</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">Photos from Wikimedia Commons, resized:
+      <a href="https://commons.wikimedia.org/wiki/File:Dairy_cows_on_pasture_in_Ireland.jpg" rel="noopener" target="_blank">Martin Abegglen</a> (CC BY-SA 2.0),
+      <a href="https://commons.wikimedia.org/wiki/File:Holstein_Cow_Grazing_03.jpg" rel="noopener" target="_blank">Carolyn Parsons</a> (CC BY-SA 4.0),
+      <a href="https://commons.wikimedia.org/wiki/File:Dairy_cows_grazing_with_visible_graze_line.jpg" rel="noopener" target="_blank">Halter</a> (CC BY-SA 4.0).
+    </div>
+  </footer>
+
+  <div id="tooltip" role="status" hidden></div>
+  <script src="/app.js"></script>
+</body>
+</html>
