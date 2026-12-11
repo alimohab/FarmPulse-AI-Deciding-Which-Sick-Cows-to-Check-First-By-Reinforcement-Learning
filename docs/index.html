@@ -124,14 +124,14 @@
       </div>
       <div class="card">
         <h2>Where the agents beat the rule</h2>
-        <p class="note">Return by starting state, from the team's notebooks (3 seeds). PPO and Q-learning use 2 actions, Double DQN uses 4.</p>
+        <p class="note">Return by starting state, from the team's notebooks (3 seeds). All three agents choose among 4 actions.</p>
         <div class="legend" id="legend-state"></div>
         <div id="chart-state"></div>
         <details><summary>Show as table</summary><div class="scroll"><table id="table-state"></table></div></details>
       </div>
       <div class="card">
         <h2>If the vet helps less or more</h2>
-        <p class="note">Return when each agent is retrained with a different vet effect (the main runs use 0.3). PPO and Q-learning give almost the same values, so their lines overlap.</p>
+        <p class="note">Return when each agent is retrained with a different vet effect (the main runs use 0.3).</p>
         <div class="legend" id="legend-vet"></div>
         <div id="chart-vet"></div>
         <details><summary>Show as table</summary><div class="scroll"><table id="table-vet"></table></div></details>
@@ -153,8 +153,8 @@
         <h2>How it works</h2>
         <p>Behaviour records (eating, walking, lying) give each cow a priority level: Low, Medium, High or Urgent. The agents see that level and how long the case has lasted, and choose what to do. They learn in a simulator whose natural course of illness is counted from real cows.</p>
         <ul>
-          <li><strong>2 actions:</strong> call the vet, or monitor at the level's interval (Low 24 h, Medium 12 h, High 6 h).</li>
-          <li><strong>4 actions:</strong> call the vet, or check again in 6, 12 or 24 hours.</li>
+          <li><strong>All three agents</strong> choose among 4 actions: call the vet, or check again in 6, 12 or 24 hours.</li>
+          <li><strong>2 actions</strong> (call the vet, or monitor at the level's interval) appear on the Results page for comparison.</li>
           <li><strong>Urgent</strong> cows always get the vet.</li>
         </ul>
         <h2>What this does not show</h2>

@@ -6,8 +6,8 @@ FarmPulse watches each cow's behaviour, gives her a priority level and suggests,
 
 | Notebook | Learner | Choices it has |
 |---|---|---|
-| `farmpulse-ppo` | PPO (actor and critic), 150,000 decisions per seed | call the vet, or monitor at the level's interval |
-| `farmpulse-qlearning` | Tabular Q-learning, 200,000 decisions per seed (with SARSA as an on-policy check) | call the vet, or monitor at the level's interval |
+| `farmpulse-ppo` | PPO (actor and critic), 150,000 decisions per seed | call the vet, or check in 6, 12 or 24 hours |
+| `farmpulse-qlearning` | Tabular Q-learning, 200,000 decisions per seed (with SARSA as an on-policy check) | call the vet, or check in 6, 12 or 24 hours |
 | `farmpulse-dqn` | Double DQN, 60,000 decisions per seed | call the vet, or check in 6, 12 or 24 hours |
 
 All three share the same data, split, simulator, reward and evaluation, and are written in NumPy.
@@ -56,7 +56,7 @@ where A is the set of measures the cow has (INRAE has no drinking data).
 | Element | Definition |
 |---|---|
 | **State** | Priority level (Low, Medium, High, Urgent) × case age (< 24 h, 24–72 h, > 72 h) = 12 sick states, plus Normal |
-| **Actions** | PPO and Q-learning: call the vet, or monitor at the level's interval. DQN: call the vet, or check in 6, 12 or 24 h. Urgent cows always get the vet. |
+| **Actions** | All three: call the vet, or check in 6, 12 or 24 h. Urgent cows always get the vet. (The proposal lists vet, 6 h, 24 h and keep watching.) |
 | **Transition** | Each 6-hour step follows the natural course counted from untreated training cows (47,200 real steps), P(s′ \| level, age). During the vet's 24 h window, each step is then one level better with probability 0.3. This **vet effect is an assumption**, confirmed by the mentor. |
 | **Reward** | −action cost + Σ γʲ [sign of the change in level + welfare cost of the level] |
 | Action cost | vet 0.3 · check in 6 h 0.06 · in 12 h 0.03 · in 24 h 0 |
@@ -68,7 +68,7 @@ where A is the set of measures the cow has (INRAE has no drinking data).
 
 **PPO.** Actor and critic are networks with a one-hot input of the 15 states and two hidden layers of 64 units. Advantages use GAE (λ = 0.95). Clip range 0.2, rollouts of 2,048 decisions, 10 epochs of mini-batches of 256, entropy bonus 0.01.
 
-**Q-learning.** A table of states × actions, starting at 0. The step size falls with the visits of each pair, α = 1 / (1 + n)^0.6 (at least 0.005). ε falls from 1 to 0.05 over the first 60% of training. The notebook also trains SARSA, and a Q-table with the DQN's four actions.
+**Q-learning.** A table of states × actions, starting at 0. The step size falls with the visits of each pair, α = 1 / (1 + n)^0.6 (at least 0.005). ε falls from 1 to 0.05 over the first 60% of training. The notebook also trains SARSA, and a Q-table with only two actions (vet, or monitor at the level's interval).
 
 **Double DQN.** Network 15 → 64 → 64 → 4, replay buffer of 50,000, batch 128, learning rate 10⁻³, target network copied every 500 steps, Huber loss, the same ε schedule.
 
@@ -81,35 +81,37 @@ Held-out test cows: 2,000 scenarios, the same random futures for every policy. R
 | Policy | Return | Vet calls per case | Checks per case | Days to Normal |
 |---|---|---|---|---|
 | Priority rule | 0.650 | 0.039 | 1.25 | 0.467 |
-| PPO (3 seeds) | 0.673 ± 0.000 | 0.084 | 1.10 | 0.457 |
-| Q-learning (3 seeds) | 0.673 ± 0.000 | 0.084 | 1.10 | 0.457 |
+| PPO (3 seeds) | 0.694 ± 0.000 | 0.071 | 0.99 | 0.458 |
+| Q-learning (3 seeds) | 0.689 ± 0.002 | 0.077 | 1.02 | 0.458 |
 | Double DQN (3 seeds) | 0.687 ± 0.004 | 0.079 | 1.01 | 0.459 |
-| Q-learning with the DQN's 4 actions | 0.689 | 0.077 | 1.02 | 0.458 |
+| Q-learning with only 2 actions, for comparison | 0.673 | 0.084 | 1.10 | 0.457 |
 
 No policy left a cow sick after 14 days.
 
-**DQN's higher return comes from having more choices.** Given the same four actions, tabular Q-learning scores about the same (0.689). With two actions, PPO, Q-learning and SARSA end with the same policy and the same score.
+**The choices matter more than the algorithm.** With the same four actions, all three learners score about the same. With only two actions, PPO and Q-learning scored 0.673. Over 10 seeds the four-action means were 0.692 (PPO), 0.690 (Q-learning) and 0.690 (DQN).
 
 ### What the agents learned
 
-| State | Priority rule | PPO and Q-learning | Double DQN (most seeds) |
-|---|---|---|---|
-| Low (all ages) | 24 h | 24 h | 24 h |
-| Medium, < 24 h | 12 h | 12 h | 24 h |
-| Medium, 24–72 h | 12 h | 12 h | 12 h |
-| Medium, > 72 h | 12 h | 12 h | 24 h |
-| High, < 24 h | 6 h | 6 h | 24 h (2 of 3 seeds) |
-| High, 24 h and older | 6 h | **call the vet** | **call the vet** |
-| Urgent | call the vet | call the vet | call the vet |
+Most common choice over 3 seeds.
+
+| State | Priority rule | PPO | Q-learning | Double DQN |
+|---|---|---|---|---|
+| Low (all ages) | 24 h | 24 h | 24 h | 24 h |
+| Medium, < 24 h | 12 h | 24 h | 24 h | 24 h |
+| Medium, 24–72 h | 12 h | 24 h | 12 h | 12 h |
+| Medium, > 72 h | 12 h | 24 h | 6 h | 24 h |
+| High, < 24 h | 6 h | 24 h | 24 h | 24 h |
+| High, 24 h and older | 6 h | **call the vet** | **call the vet** | **call the vet** |
+| Urgent | call the vet | call the vet | call the vet | call the vet |
 
 The main gain is for High cows sick for more than a day:
 
-| State | Rule | PPO / Q-learning | Double DQN | Test snapshots |
-|---|---|---|---|---|
-| High, 24–72 h | −0.125 | 0.208 | 0.204 | 351 |
-| High, > 72 h | −0.907 | 0.017 | 0.022 | 83 |
+| State | Rule | PPO | Q-learning | Double DQN | Test snapshots |
+|---|---|---|---|---|---|
+| High, 24–72 h | −0.125 | 0.205 | 0.205 | 0.204 | 351 |
+| High, > 72 h | −0.907 | 0.020 | 0.024 | 0.022 | 83 |
 
-DQN also checks some young cases less often than the rule does, including High cows sick under 24 h. A vet should review that before it is used on a farm.
+**All three check newly High cows once a day, where the rule checks every 6 hours.** A vet should review that before it is used on a farm.
 
 ### Vet effect ablation
 
@@ -117,11 +119,11 @@ Each agent is retrained with a different vet effect.
 
 | Vet effect | Rule | PPO | Q-learning | Double DQN | PPO vet calls per case |
 |---|---|---|---|---|---|
-| 0.1 | 0.648 | 0.657 | 0.657 | 0.676 | 0.053 |
-| 0.3 | 0.650 | 0.673 | 0.673 | 0.687 | 0.084 |
-| 0.5 | 0.657 | 0.699 | 0.698 | 0.716 | 0.148 |
+| 0.1 | 0.648 | 0.677 | 0.675 | 0.676 | 0.038 |
+| 0.3 | 0.650 | 0.694 | 0.689 | 0.687 | 0.071 |
+| 0.5 | 0.657 | 0.713 | 0.709 | 0.716 | 0.096 |
 
-The stronger the vet, the larger the gain over the rule, and the more often PPO and Q-learning call.
+The stronger the vet, the larger the gain over the rule, and the more often PPO calls it.
 
 ## 7. Repository layout
 
@@ -190,13 +192,14 @@ Open a notebook, attach the `farmpulse-episodes` dataset (the contents of `farmp
 ## 9. Reproducibility
 
 - Training seeds 0, 1, 2; evaluation seed 100; the cow split is the `split_strat` column of `split.csv`.
-- Rerunning the three notebooks locally in Docker on 10 December 2026 gave the same values in every results table as the Kaggle runs.
+- The four-action PPO and Q-learning results come from a local Docker run on 11 December 2026. The Double DQN results match its Kaggle run (rerun locally on 10 December).
 - CPU only.
 
 ## 10. Limitations
 
 - **The vet effect is an assumption.** Real records can't show what a vet visit does, because farms only treat cows that are really sick.
 - **The simulator is weakest where the agents change the most.** For High cows, the share of 6-hour steps that get better is 47% in the simulator against 65% in real validation cows (24–72 h), and 26% against 53% (> 72 h). The gain in these states may be overstated.
+- **A check changes nothing by itself in the simulator.** It only gives a chance to react sooner, which is why the agents check some cows less often than the rule.
 - **Long cases are rare:** 83 test snapshots for High > 72 h and 9 for Urgent > 72 h.
 - **Zero spread between seeds** means the seeds reached the same policy. It does not show how certain the result is on another farm.
 - **The levels come from behaviour only.** The severity score is a behavioural alert, not a diagnosis.
