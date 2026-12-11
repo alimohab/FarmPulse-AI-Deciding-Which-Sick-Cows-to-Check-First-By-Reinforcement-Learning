@@ -205,6 +205,16 @@ async function updateSimulation() {
 // Charts are drawn at the width they are shown, so text keeps its size on a phone.
 const chartWidth = () => Math.max(300, Math.min(900, document.documentElement.clientWidth - 66));
 
+// Round axis limits and ticks that cover the values.
+function axis(values) {
+  const lo = Math.min(...values), hi = Math.max(...values);
+  const rough = (hi - lo || 1) / 5, power = 10 ** Math.floor(Math.log10(rough));
+  const step = power * [1, 2, 5, 10].find((m) => m * power >= rough);
+  const first = Math.floor(lo / step), last = Math.ceil(hi / step);
+  const ticks = Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step);
+  return { min: ticks[0], max: ticks.at(-1), ticks };
+}
+
 // Horizontal dot plot: rows of {label, points: [{key, value, lo, hi, tip}]}.
 function dotPlot(container, rows, { min, max, ticks, reference, labelWidth = 150, lane = 12 }) {
   const width = chartWidth(), right = 20;
@@ -276,7 +286,7 @@ function drawResults(results) {
     label: `${NAMES[r.algorithm]}, ${r.actions} actions`,
     points: [{ key: r.algorithm, value: r.ret, lo: r.min, hi: r.max,
       tip: `${NAMES[r.algorithm]}, ${r.actions} actions\nmean ${r.ret.toFixed(3)}\nseeds ${r.min.toFixed(3)} to ${r.max.toFixed(3)}` }],
-  })), { min: 0.64, max: 0.7, ticks: [0.64, 0.65, 0.66, 0.67, 0.68, 0.69, 0.7], reference: rule, labelWidth: 190 });
+  })), { ...axis([rule, ...summary.flatMap((r) => [r.min, r.max])]), reference: rule, labelWidth: 190 });
   fillTable($("table-actions"), ["Algorithm", "Actions", "Return", "Gain over rule", "95% interval", "Vet calls", "Checks"],
     [["Priority rule", "-", rule.toFixed(3), "-", "-", Number(ruleRow["Vet calls"]).toFixed(3), Number(ruleRow.Checks).toFixed(2)],
       ...summary.map((r) => [NAMES[r.algorithm], r.actions, r.ret.toFixed(3), `+${Number(r["gain over rule"]).toFixed(3)}`,
@@ -296,7 +306,7 @@ function drawResults(results) {
   dotPlot($("chart-state"), rows.map((r) => ({
     label: r.label,
     points: ["rule", ...ALGOS].map((key) => ({ key, value: r.values[key], tip: `${r.label}\n${NAMES[key]}: ${r.values[key].toFixed(3)}` })),
-  })), { min: -1, max: 1, ticks: [-1, -0.5, 0, 0.5, 1], labelWidth: 130, lane: 7 });
+  })), { ...axis(rows.flatMap((r) => Object.values(r.values))), labelWidth: 130, lane: 7 });
   fillTable($("table-state"), ["State", "Rule", "PPO", "Q-learning", "Double DQN", "Test snapshots"],
     rows.map((r) => [r.label, ...["rule", ...ALGOS].map((k) => r.values[k].toFixed(3)), r.snapshots]));
 
@@ -306,7 +316,7 @@ function drawResults(results) {
   const series = [{ key: "rule", values: results.ppo.ablation_vet_effect.map((r) => Number(r["rule return"])) },
     ...ALGOS.map((key) => ({ key, values: results[key].ablation_vet_effect.map((r) => Number(r[column[key]])) }))];
   legend("legend-vet", series.map((s) => s.key));
-  lineChart($("chart-vet"), effects, series, { min: 0.64, max: 0.73, ticks: [0.64, 0.66, 0.68, 0.7, 0.72] });
+  lineChart($("chart-vet"), effects, series, axis(series.flatMap((s) => s.values)));
   fillTable($("table-vet"), ["Vet effect", "Rule", "PPO", "Q-learning", "Double DQN"],
     effects.map((effect, i) => [effect, ...series.map((s) => s.values[i].toFixed(3))]));
 

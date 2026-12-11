@@ -113,7 +113,7 @@
       let reward = -model.action_cost[action], stepDiscount = 1;
       for (let i = 0; i < model.action_hours[action] / model.step_hours; i++) {
         let to = natural(model, level, age, next);
-        if (action === VET && to > NORMAL && next() < model.vet_effect) to -= 1;
+        if (action === VET && to > NORMAL && next() < model.vet_step) to -= 1;
         reward += stepDiscount * (Math.sign(level - to) + model.welfare_cost[level]);
         stepDiscount *= model.gamma;
         level = to;

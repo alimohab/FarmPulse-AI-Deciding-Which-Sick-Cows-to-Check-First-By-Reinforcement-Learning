@@ -27,14 +27,15 @@ def model_data():
             policies[name][s] = int(base.VET if level == base.URGENT else policy(level, age))
     return {
         "P": server.P.tolist(),
-        "vet_effect": server.VET_EFFECT,
+        "vet_effect": server.VET_EFFECT,                         # per 6 hours, as shown on the page
+        "vet_step": server.VET_EFFECT * base.STEP_HOURS / 6,    # per simulator step
         "suggest": suggestions,
         "policies": policies,
         "levels": base.LEVELS,
         "actions": base.ACTIONS,
         "action_hours": base.ACTION_HOURS,
         "action_cost": base.ACTION_COST,
-        "welfare_cost": base.WELFARE_COST,
+        "welfare_cost": [w * base.STEP_HOURS / 6 for w in base.WELFARE_COST],  # per step
         "gamma": base.GAMMA,
         "horizon": base.HORIZON,
         "step_hours": base.STEP_HOURS,
