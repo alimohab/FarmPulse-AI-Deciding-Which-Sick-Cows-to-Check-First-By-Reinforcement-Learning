@@ -94,11 +94,11 @@
     };
   }
 
-  function natural(model, level, age, next) {
+  function draw(probabilities, next) {
     const u = next();
     let sum = 0;
     for (let to = 0; to < 5; to++) {
-      sum += model.P[level][bucket(age)][to];
+      sum += probabilities[to];
       if (u < sum) return to;
     }
     return URGENT;
@@ -110,16 +110,20 @@
     while (level > NORMAL && elapsed < model.horizon) {
       const action = level === URGENT ? VET : table[level * 3 + bucket(age)];
       const before = { level, elapsed };
-      let reward = -model.action_cost[action], stepDiscount = 1;
-      for (let i = 0; i < model.action_hours[action] / model.step_hours; i++) {
-        let to = natural(model, level, age, next);
-        if (action === VET && to > NORMAL && next() < model.vet_step) to -= 1;
+      let reward = -model.action_cost[action], stepDiscount = 1, quiet = 0;
+      let left = model.action_hours[action] / model.step_hours;
+      // as FarmSim.step: a cow that only looks Normal is followed until she has recovered or is sick again
+      for (;;) {
+        let to = draw(level === NORMAL ? model.P_normal[quiet] : model.P[level][bucket(age)], next);
+        if (action === VET && left > 0 && to > NORMAL && next() < model.vet_step) to -= 1;
         reward += stepDiscount * (Math.sign(level - to) + model.welfare_cost[level]);
         stepDiscount *= model.gamma;
         level = to;
         age += model.step_hours;
         elapsed += 1;
-        if (level === NORMAL || elapsed >= model.horizon) break;
+        left -= 1;
+        quiet = level === NORMAL ? quiet + 1 : 0;
+        if (quiet >= model.streak || elapsed >= model.horizon || (left <= 0 && level !== NORMAL)) break;
       }
       steps.push({
         hour: before.elapsed * model.step_hours, level: model.levels[before.level], action: model.actions[action],
@@ -158,6 +162,7 @@
   window.LocalApi = async (path, options) => {
     const url = new URL(path, "http://local/");
     if (url.pathname === "/api/results") return load("results");
+    if (url.pathname === "/api/version") return load("version");
     const model = await load("model");
     if (url.pathname === "/api/score") return scoreCow(model, JSON.parse(options.body));
     const { level, age } = parseState(url.searchParams);

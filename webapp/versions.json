@@ -1,0 +1,24 @@
+{
+  "v1": {
+    "name": "Version 1",
+    "rule": "a case ends after 1 normal hour",
+    "outputs": "New-outputs",
+    "data": "data",
+    "docs": "",
+    "port": 8000,
+    "cases": 152475,
+    "about": "A case ends the first hour the cow looks normal, so cases are very short: half last an hour or less.",
+    "other": "v2"
+  },
+  "v2": {
+    "name": "Version 2",
+    "rule": "a case ends after 6 normal hours in a row",
+    "outputs": "New-outputs/v2",
+    "data": "data/v2",
+    "docs": "v2",
+    "port": 8001,
+    "cases": 64997,
+    "about": "A case ends only after 6 normal hours in a row, so one illness stays one case: the median case lasts 9 hours. A cow that looks normal can fall sick again in the simulator.",
+    "other": "v1"
+  }
+}

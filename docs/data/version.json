@@ -1,0 +1,1 @@
+{"name": "Version 1", "rule": "a case ends after 1 normal hour", "cases": 152475, "about": "A case ends the first hour the cow looks normal, so cases are very short: half last an hour or less.", "other_name": "Version 2", "other_rule": "a case ends after 6 normal hours in a row", "other_port": 8001, "other_path": "v2/"}

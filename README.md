@@ -25,7 +25,7 @@ On a fattening farm, staff can't examine every cow every day. Sensors show when 
 | **INRAE dairy cow behaviour** ([doi 10.15454/52J8YS](https://doi.org/10.15454/52J8YS)) | Hourly eating, walking and lying time, with recorded health events | Farm 4, a commercial farm whose staff recorded health events |
 | **MmCows** (Purdue, NeurIPS 2024; [Hugging Face](https://huggingface.co/datasets/neis-lab/mmcows), [GitHub](https://github.com/neis-lab/mmcows)) | Positions, lying sensor, labelled behaviour (including drinking) and farm records for a few cows | Farm 5 |
 
-The raw data is turned into cases once, by `Episodes_perperaion/prepare_episodes.py`: one snapshot **every hour**, each scoring the last 24 hours. All three notebooks read its output. The packed output (about 420 MB) is too large for GitHub, so build it with that script or get it from a teammate. `farmpulse_episodes.zip` in this repository is the older 6-hour version.
+The raw data is turned into cases once, by `Episodes_perperaion/prepare_episodes.py`: one snapshot **every hour**, each scoring the last 24 hours. All three notebooks read its output. The full output is too large for GitHub, so `data/` holds the part the training notebooks read: `episodes_v1.zip` (11 MB) and `episodes_v2.zip` (13 MB). They keep only the columns of `decision.csv` that the notebooks load, with the same values. `farmpulse_episodes.zip` at the top level is the older 6-hour version.
 
 An **episode** is one cow's sick case, from the time she gets sick until she is Normal again.
 
@@ -128,6 +128,36 @@ Each agent is retrained with a different vet effect (per 6 hours).
 | 0.3 | 0.911 | 0.946 | 0.945 | 0.941 | 0.052 |
 | 0.5 | 0.912 | 0.953 | 0.953 | 0.952 | 0.056 |
 
+## Version 2: a case ends after 6 normal hours
+
+Everything above is **version 1**. Version 2 is kept next to it and changes one rule: a case ends only after **6 normal hours in a row**, not the first one.
+
+| | Version 1 | Version 2 |
+|---|---|---|
+| Notebooks | `Notebokos/` | `Notebokos/v2-6h-normal/` |
+| Saved models | `New-outputs/` | `New-outputs/v2/` |
+| Web app | `python webapp/server.py` | `python webapp/server.py v2` |
+| Sick cases | 152,475 | 64,997 |
+| Median case length | 2 hours | 9 hours |
+
+`prepare-episodes (6h normal).ipynb` rebuilds the cases from version 1's full `records.csv` (not in the repository; build it with the preparation scripts) without going back to the raw data. With a 1-hour rule it reproduces version 1's 152,475 cases. Case age is counted from the start of the case. In the simulator, a cow that looks normal can fall sick again, with probabilities counted from real cows (22% after 1 normal hour, 11% after 5).
+
+**Results, held-out cows.** The two versions' returns can't be compared, because their cases differ.
+
+| Policy (4 actions) | Return, 3 seeds | Vet calls per case | Gain over rule, 10 seeds (95% interval) |
+|---|---|---|---|
+| Priority rule | 0.773 | 0.035 | |
+| PPO | 0.799 | 0.046 | +0.031 ± 0.006 |
+| Q-learning | 0.796 | 0.050 | +0.026 ± 0.005 |
+| Double DQN | 0.798 | 0.048 | +0.029 ± 0.006 |
+
+With only 2 actions the gain is about 0.004.
+
+**What changes.** For a High cow sick 24 to 72 hours, version 1's agents call the vet; version 2's mostly check again in 24 hours. Both versions call the vet for High cows sick more than 72 hours, and both check newly High cows once a day.
+
+**Limitation.** For High cows sick more than 72 hours, 13% of hourly steps get better in version 2's simulator against 30% in real validation cows.
+
+---
 ## 7. Repository layout
 
 ```
@@ -135,6 +165,7 @@ Each agent is retrained with a different vet effect (per 6 hours).
 ├── README.md
 ├── FarmPulse_RL_Proposal (4).pdf
 ├── Episodes_perperaion/            scripts that build the hourly episodes from the raw data
+├── data/                           hourly episodes the notebooks train on, versions 1 and 2
 ├── farmpulse_episodes.zip          older 6-hour episodes
 ├── Notebokos/
 │   ├── farmpulse-ppo (1).ipynb
@@ -177,10 +208,10 @@ For the others, replace `ppo` with `dqn` or `qlearning`. The images need no inte
 
 ### Retrain (Docker)
 
-This unpacks the episodes and runs one notebook from start to finish. It took 5 to 7 minutes per notebook on a 16-thread laptop. First put the hourly episodes zip (`farmpulse_episodes-1.zip`, built by the preparation scripts) in the repository folder. Unpack it once:
+This unpacks the episodes and runs one notebook from start to finish. It took 5 to 9 minutes per notebook on a 16-thread laptop. Unpack the data once:
 
 ```powershell
-Expand-Archive farmpulse_episodes-1.zip episodes
+Expand-Archive data/episodes_v1.zip episodes
 ```
 
 ```powershell
@@ -189,9 +220,11 @@ docker run --rm -v "${PWD}/episodes:/input:ro" -v "${PWD}/Notebokos:/notebooks:r
 
 For the others, use `farmpulse-qlearning (1).ipynb` or `farmpulse-dqn (2).ipynb`. Results are written to `run/`.
 
+For version 2, unpack `data/episodes_v2.zip` into another folder, mount that as `/input`, mount `Notebokos/v2-6h-normal` as `/notebooks` and use the notebook names ending in `(6h normal).ipynb`.
+
 ### Retrain (Kaggle)
 
-Open a notebook, attach the hourly episodes as a dataset and run all cells.
+Open a notebook, attach the contents of the matching zip in `data/` as a dataset and run all cells.
 
 ## 9. Reproducibility
 

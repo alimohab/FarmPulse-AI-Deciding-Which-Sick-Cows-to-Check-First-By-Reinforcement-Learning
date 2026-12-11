@@ -1,18 +1,26 @@
-"""Build docs/: a copy of the website that needs no server, for GitHub Pages.
+"""Build docs/ (version 1) and docs/v2/ (version 2): copies of the website that need no server, for GitHub Pages.
 
     python webapp/build_static.py
 
 Run it again after changing the site or the models, then commit docs/.
 """
 import json
+import os
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
-import server
-
 HERE = Path(__file__).resolve().parent
-DOCS = HERE.parent / "docs"
-base = server.BASE
+ROOT_DOCS = HERE.parent / "docs"
+VERSIONS = json.loads((HERE / "versions.json").read_text(encoding="utf-8"))
+
+# server.py loads one version when imported, so each version is built in its own process
+if __name__ != "__main__" or "FARMPULSE_VERSION" in os.environ:
+    import server
+
+    base = server.BASE
+    DOCS = ROOT_DOCS / server.VERSION["docs"]
 
 
 def model_data():
@@ -39,13 +47,13 @@ def model_data():
         "gamma": base.GAMMA,
         "horizon": base.HORIZON,
         "step_hours": base.STEP_HOURS,
+        "streak": getattr(base, "NORMAL_STREAK", 1) if server.P_NORMAL is not None else 1,
+        "P_normal": None if server.P_NORMAL is None else server.P_NORMAL.tolist(),
     }
 
 
 def main():
-    if DOCS.exists():
-        shutil.rmtree(DOCS)
-    shutil.copytree(server.STATIC, DOCS)
+    shutil.copytree(server.STATIC, DOCS, dirs_exist_ok=True)
     shutil.copy(HERE / "browser" / "backend.js", DOCS / "backend.js")
 
     index = (DOCS / "index.html").read_text(encoding="utf-8")
@@ -55,6 +63,7 @@ def main():
                                      encoding="utf-8", newline="\n")
 
     (DOCS / "data").mkdir()
+    (DOCS / "data" / "version.json").write_text(json.dumps(server.version_info()), encoding="utf-8")
     (DOCS / "data" / "model.json").write_text(json.dumps(model_data()), encoding="utf-8")
     (DOCS / "data" / "results.json").write_text(json.dumps(server.RESULTS), encoding="utf-8")
     (DOCS / "figures").mkdir()
@@ -62,9 +71,16 @@ def main():
         (DOCS / "figures" / f"{algo}.png").write_bytes(server.read_zip(algo, "figures/training_curves.png"))
     (DOCS / ".nojekyll").write_text("")
 
-    files = [f for f in DOCS.rglob("*") if f.is_file()]
-    print(f"built {DOCS}: {len(files)} files, {sum(f.stat().st_size for f in files) / 1e6:.1f} MB")
+    print(f"built {server.VERSION['name']} in {DOCS}")
 
 
 if __name__ == "__main__":
-    main()
+    if "FARMPULSE_VERSION" in os.environ:
+        main()
+    else:
+        if ROOT_DOCS.exists():
+            shutil.rmtree(ROOT_DOCS)
+        for version in VERSIONS:  # v1 first: v2 goes in a folder inside it
+            subprocess.run([sys.executable, "-B", __file__], env={**os.environ, "FARMPULSE_VERSION": version}, check=True)
+        files = [f for f in ROOT_DOCS.rglob("*") if f.is_file()]
+        print(f"docs/: {len(files)} files, {sum(f.stat().st_size for f in files) / 1e6:.1f} MB")

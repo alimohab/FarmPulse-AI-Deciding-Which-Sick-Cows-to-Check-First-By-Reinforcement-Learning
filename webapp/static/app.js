@@ -400,9 +400,23 @@ for (const button of document.querySelectorAll("[data-go]")) {
 }
 addEventListener("resize", moveTabLine);
 
+// Which of the two versions this site is, and where the other one is.
+function showVersion(version) {
+  $("version-name").textContent = `${version.name}: ${version.rule}`;
+  const link = $("version-other");
+  link.textContent = `Open ${version.other_name}`;
+  link.href = window.LocalApi ? version.other_path : `${location.protocol}//${location.hostname}:${version.other_port}/`;
+  link.title = version.other_rule;
+  link.hidden = false;
+  $("about-cases").textContent = version.about;
+  $("cases").dataset.count = version.cases;
+  $("cases").textContent = version.cases.toLocaleString("en-US");
+  document.title = `FarmPulse AI, ${version.name}`;
+}
+
 ageText();
 showTab("try");
-countUp();
+api("api/version").then(showVersion).catch(showError).finally(countUp);
 api("api/results").then((results) => {
   drawResults(results);
   let shown = chartWidth(), timer;

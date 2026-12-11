@@ -13,6 +13,7 @@
     <div class="wrap">
       <span class="badge"><i></i>REINFORCEMENT LEARNING ON REAL FARM DATA</span>
       <h1>FarmPulse AI</h1>
+      <p class="versions"><strong id="version-name"></strong> <a id="version-other" hidden></a></p>
       <svg class="pulse" viewBox="0 0 420 34" aria-hidden="true">
         <path class="base" pathLength="100" d="M0 20H120l10-12 12 22 11-27 9 17h60l9-9 11 15 8-6h170"/>
         <path pathLength="100" d="M0 20H120l10-12 12 22 11-27 9 17h60l9-9 11 15 8-6h170"/>
@@ -25,7 +26,7 @@
       </div>
       <div class="stats">
         <div class="stat" style="--i:0"><strong data-count="309">309</strong><span>cows in the data</span></div>
-        <div class="stat" style="--i:1"><strong data-count="152475">152,475</strong><span>sick cases</span></div>
+        <div class="stat" style="--i:1"><strong id="cases" data-count="152475">152,475</strong><span>sick cases</span></div>
         <div class="stat" style="--i:2"><strong data-count="3">3</strong><span>learning agents</span></div>
         <div class="stat" style="--i:3"><strong data-count="10">10</strong><span>seeds compared</span></div>
       </div>
@@ -159,7 +160,7 @@
         </ul>
         <h2>What this does not show</h2>
         <ul>
-          <li>The sick cases are very short: half last an hour or less, because a case ends the first hour the cow looks normal.</li>
+          <li id="about-cases"></li>
           <li>The vet's effect is an assumption (0.3 per 6 hours). Farm records cannot show it.</li>
           <li>In the simulator, a check changes nothing by itself. It only gives a chance to react sooner.</li>
           <li>For High cows sick more than a day, the simulator recovers more slowly than real cows did, so the gain there may be too large.</li>
