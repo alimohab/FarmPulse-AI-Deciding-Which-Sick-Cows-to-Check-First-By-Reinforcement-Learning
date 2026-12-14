@@ -3,7 +3,23 @@
 The script version of `prepare-episodes-1-hour-cheack.ipynb`. It does the data work once, so the PPO, Q-learning,
 SARSA and Double DQN notebooks all train and test on **the same cows, the same levels and the same split**. The logic
 is the notebook's, unchanged: one snapshot every hour (`STEP_HOURS = 1`), each scoring the last 24 hours, τ = 2, the
-team's λ weights, levels Normal to Urgent and a 14-day horizon.
+team's λ weights and levels Normal to Urgent.
+
+## Episodes
+
+Each tuple `[state, action]` is one hour; the next tuple is the same cow's next hour (rows sorted by `cow_id`, then
+`ts`). States are S1 Urgent, S2 High, S3 Medium, S4 Low and Normal; actions are A1 call vet now, A2/A3/A4 check again
+in 6/12/24 h. Normal hours get no action (`null`).
+
+- **Start:** the cow's first hour that is not Normal, or the first one after the previous episode ended.
+- **End**, only these two rules (`end_reason` in `episodes.csv`):
+  1. `recovered_6_normal`: `NORMAL_STREAK = 6` Normal hours in a row. The episode ends at the 6th, keeps the 6 Normal
+     tuples as its last tuples, and the final tuple has action `null`. Fewer Normal hours in a row do not end it.
+  2. `cow_changed`: the next row belongs to another cow. The episode ends at the cow's last row (action `null`).
+- There is no horizon and no split at data gaps. The run ends with a report of the number of episodes, their length
+  (median, p90, max) and the count per `end_reason`, and how many steps follow a data gap.
+
+`python test_episodes.py` (or `pytest test_episodes.py`) checks these rules on a hand-made sequence of 2 cows.
 
 ## Folder layout
 
@@ -25,6 +41,7 @@ Episodes_perperaion/
 ├── episodes.py             section 6: logged action, episodes, (s, a) tuples, figure
 ├── split.py                section 7: split by cow
 ├── checks_and_save.py      section 8: checks, save, zip
+├── test_episodes.py        test of the episode rules on 2 hand-made cows
 └── requirements.txt
 ```
 
@@ -103,5 +120,6 @@ test = decision[decision["cow_id"].isin(test_cows)].copy()
 ```
 
 The training notebooks must also move to hourly steps. They need P per hour (built from rows with `gap_hours == 1`),
-γ per hour (0.95 per 6 h is 0.95^(1/6) per hour), the welfare cost per hourly step divided by 6, a horizon of 336
-steps, and the check intervals (6, 12, 24 h) as 6, 12 and 24 steps.
+γ per hour (0.95 per 6 h is 0.95^(1/6) per hour), the welfare cost per hourly step divided by 6, and the check
+intervals (6, 12, 24 h) as 6, 12 and 24 steps. Episodes have no fixed horizon any more: they end after 6 Normal hours
+in a row or at the cow's last row, and Normal hours inside an episode appear as `["Normal", null]` tuples.

@@ -32,19 +32,21 @@ AGE_NAMES = ["<24h", "24-72h", ">72h"]
 MAX_AGE = 168
 
 # ---- the 4 states and 4 actions of every episode ----
-STATE_OF_LEVEL = {URGENT: "S1", HIGH: "S2", MEDIUM: "S3", LOW: "S4", NORMAL: "Normal"}  # Normal = terminal, no action
+STATE_OF_LEVEL = {URGENT: "S1", HIGH: "S2", MEDIUM: "S3", LOW: "S4", NORMAL: "Normal"}  # Normal: no action
 STATE_NAMES = {"S1": "Urgent", "S2": "High", "S3": "Medium", "S4": "Low"}
 A1, A2, A3, A4 = range(4)
 ACTION_LABELS = {A1: "A1", A2: "A2", A3: "A3", A4: "A4"}
 ACTION_NAMES = {"A1": "call vet now", "A2": "check again in 6 h", "A3": "check again in 12 h", "A4": "check again in 24 h"}
 CHECK_OF_LEVEL = {URGENT: A2, HIGH: A2, MEDIUM: A3, LOW: A4}  # logged check interval when the farm did not treat
 TREAT_WINDOW_HOURS = 24
-HORIZON = 14 * 24 // STEP_HOURS   # 14 days = 336 hourly steps
 IMPUTE_DRINKING = False
 
+# ---- episode end ----
+# An episode ends only when (1) NORMAL_STREAK Normal hours come in a row (it ends at the last of them), or (2) the
+# cow's rows run out (the next row is another cow). There is no horizon and no split at data gaps.
+NORMAL_STREAK = 6
+
 # ---- new options (defaults keep the repo's behaviour) ----
-NORMAL_STREAK = 1          # Normal snapshots in a row that end a case (hours, at 1 snapshot per hour)
-HYSTERESIS_REPORT = [1, 6, 12]  # streaks compared in section 6: 1 h (repo rule), 6 h, 12 h of Normal
 Z_MAX = 4.0                # graded flag reaches 1 at |z| = Z_MAX
 USE_MM_EXTRAS = False      # also load MmCows CBT, milk and THI (extra columns only, not in S)
 SPLIT_SEED = 42

@@ -9,15 +9,17 @@ Every episode uses 4 states and 4 actions:
 | S3    | Medium | A3     | check again in 12 h |
 | S4    | Low    | A4     | check again in 24 h |
 
-Normal is not one of the 4 states: it ends the episode and gets no action.
+Normal is not one of the 4 states and gets no action, but Normal hours inside an episode are kept as tuples.
 
-Episode rules (6.2):
-- Start: the first snapshot above Normal after a Normal one. If a stretch of data starts with the cow already sick,
-  the episode is kept and marked ``left_censored``.
-- Recovered (terminal): ``NORMAL_STREAK`` Normal snapshots in a row. That last Normal snapshot is the terminal state.
-- Horizon (truncated): after ``HORIZON`` = 336 hourly steps (14 days). The cow must return to Normal before a new
-  case can start.
-- Data gap / end of data (truncated): the next hourly snapshot is missing, or the cow's records end.
+Episode rules (6.2). Each tuple is one hourly snapshot; the rows are sorted by cow_id, then ts:
+- Start: the cow's first snapshot above Normal (S1 to S4), or the first one after the previous episode ended. An
+  episode that starts on the cow's very first snapshot is marked ``left_censored``.
+- End, only these two rules:
+  1. ``recovered_6_normal`` (terminal): ``NORMAL_STREAK`` = 6 Normal snapshots in a row. The episode ends at the 6th
+     one and keeps all 6 as its last tuples. Fewer Normal snapshots in a row do not end the episode.
+  2. ``cow_changed`` (truncated): the cow's rows run out, i.e. the next row belongs to another cow (or there is none).
+- There is no horizon and no split at data gaps: the next tuple is the cow's next row.
+- The last tuple of every episode has action None.
 """
 import matplotlib
 
@@ -26,8 +28,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from config import (A1, ACTION_LABELS, CHECK_OF_LEVEL, DECISION_FARMS, HORIZON, HYSTERESIS_REPORT, LEVELS, NORMAL,
-                    NORMAL_STREAK, STATE_OF_LEVEL, STEP_HOURS, TREAT_WINDOW_HOURS)
+from config import (A1, ACTION_LABELS, CHECK_OF_LEVEL, DECISION_FARMS, LEVELS, NORMAL, NORMAL_STREAK, STATE_OF_LEVEL,
+                    STEP_HOURS, TREAT_WINDOW_HOURS)
+
+RECOVERED = f"recovered_{NORMAL_STREAK}_normal"
+COW_CHANGED = "cow_changed"
 
 
 # ---------------------------------------------------------------- 6.1 repo columns and the logged action
@@ -63,65 +68,47 @@ def build_decision(records):
 
 # ---------------------------------------------------------------- 6.2 cutting the snapshots into episodes
 
-def segment_cases(df, normal_streak=NORMAL_STREAK, horizon=HORIZON):
+def segment_cases(df):
     """Adds case_id and step to each snapshot; returns (snapshots, one row per case)."""
-    df = df.sort_values(["cow_id", "ts"]).reset_index(drop=True)
+    df = df.sort_values(["cow_id", "ts"], kind="stable").reset_index(drop=True)
+    lv = df["level"].to_numpy()
     case_id = np.full(len(df), -1)
     step = np.full(len(df), -1)
     cases = []
-    next_id = 0
     for cow, idx in df.groupby("cow_id", sort=False).indices.items():
-        ts = df["ts"].to_numpy()[idx]
-        lv = df["level"].to_numpy()[idx]
-        new_run = np.r_[True, np.diff(ts) != np.timedelta64(STEP_HOURS, "h")]
-        cur, k, normals, seen_normal, blocked = None, 0, 0, False, False
-
-        def close(reason):
-            cases[-1].update(end_reason=reason, n_snapshots=k + 1)
-
-        for j, i in enumerate(idx):
-            if new_run[j]:
-                if cur is not None:
-                    close("data_gap")
-                cur, seen_normal, blocked = None, False, False
-            if cur is None:
-                if lv[j] == NORMAL:
-                    seen_normal, blocked = True, False
-                    continue
-                if blocked:
-                    continue
-                cur, k, normals = next_id, 0, 0
-                next_id += 1
-                cases.append({"case_id": cur, "cow_id": cow, "left_censored": not seen_normal})
+        case, k, normals = None, 0, 0
+        for i in idx:
+            normal = lv[i] == NORMAL
+            if case is None:
+                if normal:
+                    continue                      # Normal hours between episodes are not part of any episode
+                case = {"case_id": len(cases), "cow_id": cow, "left_censored": bool(i == idx[0])}
+                cases.append(case)
+                k, normals = 0, 0
             else:
                 k += 1
-            case_id[i], step[i] = cur, k
-            normals = normals + 1 if lv[j] == NORMAL else 0
-            if k > 0 and normals >= normal_streak:
-                close("recovered")
-                cur, seen_normal = None, True
-            elif k >= horizon:
-                close("horizon")
-                cur, blocked = None, True
-        if cur is not None:
-            close("end_of_data")
+            case_id[i], step[i] = case["case_id"], k
+            normals = normals + 1 if normal else 0
+            if normals == NORMAL_STREAK:          # rule 1: the 6th Normal hour in a row ends the episode
+                case.update(end_reason=RECOVERED, n_snapshots=k + 1)
+                case = None
+        if case is not None:                      # rule 2: the next row is another cow
+            case.update(end_reason=COW_CHANGED, n_snapshots=k + 1)
     out = df.assign(case_id=case_id, step=step)
-    return out, pd.DataFrame(cases)
+    return out, pd.DataFrame(cases, columns=["case_id", "cow_id", "left_censored", "end_reason", "n_snapshots"])
 
 
-def hysteresis_report(df, streaks=HYSTERESIS_REPORT):
-    rows = {}
-    for s in streaks:
-        _, c = segment_cases(df, normal_streak=s)
-        rows[f"NORMAL_STREAK = {s}"] = {
-            "cases": len(c),
-            "median snapshots": c["n_snapshots"].median(),
-            "share 2 snapshots or fewer": (c["n_snapshots"] <= 2).mean(),
-            "share recovered": (c["end_reason"] == "recovered").mean(),
-            "share horizon": (c["end_reason"] == "horizon").mean(),
-            "share data gap / end": c["end_reason"].isin(["data_gap", "end_of_data"]).mean(),
-        }
-    return pd.DataFrame(rows).T.round(3)
+def episode_report(episodes, steps):
+    """Short report: number of episodes, length in tuples (= hours), and count per end_reason."""
+    n = episodes["n_snapshots"]
+    print(f"episodes: {len(episodes):,}")
+    print(f"length (tuples = hours): median {n.median():g}, p90 {n.quantile(0.9):g}, max {n.max():,}")
+    print("end_reason:")
+    for reason in [RECOVERED, COW_CHANGED]:
+        print(f"  {reason:20s} {int((episodes['end_reason'] == reason).sum()):,}")
+    jumps = steps.groupby("case_id")["ts"].diff().gt(pd.Timedelta(hours=STEP_HOURS))
+    print(f"(no split at data gaps: {int(jumps.sum()):,} steps in "
+          f"{steps.loc[jumps, 'case_id'].nunique():,} episodes follow a gap of more than {STEP_HOURS} h)")
 
 
 def build_episodes(decision):
@@ -131,19 +118,21 @@ def build_episodes(decision):
 
     last = steps.groupby("case_id")["step"].transform("max") == steps["step"]
     end_reason = steps["case_id"].map(cases.set_index("case_id")["end_reason"])
-    steps["terminal"] = last & (end_reason == "recovered")
-    steps["truncated"] = last & (end_reason != "recovered")
+    steps["terminal"] = last & (end_reason == RECOVERED)
+    steps["truncated"] = last & (end_reason == COW_CHANGED)
     steps["case_hours"] = steps["step"] * STEP_HOURS
     steps.loc[last, ["logged_action", "logged_action_label"]] = np.nan  # no decision at the last state of an episode
     steps["next_level_in_case"] = steps.groupby("case_id")["level"].shift(-1)
+    # a sick hour (not the last tuple) whose logged action is unknown; Normal hours never get an action
+    unknown = (steps["logged_action"].isna() & (steps["level"] > NORMAL) & ~last).groupby(steps["case_id"]).sum()
 
     summary = steps.groupby("case_id").agg(
         farm=("farm", "first"), start_ts=("ts", "first"), end_ts=("ts", "last"),
         start_level=("level", "first"), max_level=("level", "max"), mean_S=("S", "mean"),
         vet_steps=("logged_action", lambda a: int((a == A1).sum())),
-        unknown_action_steps=("logged_action", lambda a: int(a.isna().sum()) - 1),
         levels=("level", lambda s: " ".join(map(str, s))),
         states=("state", lambda s: " ".join(s)))
+    summary.insert(summary.columns.get_loc("levels"), "unknown_action_steps", unknown.astype(int))
     episodes = cases.set_index("case_id").join(summary).reset_index()
     episodes["n_decisions"] = episodes["n_snapshots"] - 1
     episodes["days"] = episodes["n_decisions"] * STEP_HOURS / 24
@@ -157,8 +146,8 @@ def build_episodes(decision):
 
 def plot_episodes(episodes, out_png):
     fig, axes = plt.subplots(1, 3, figsize=(13, 3.2))
-    (episodes["n_decisions"] * STEP_HOURS).clip(upper=HORIZON * STEP_HOURS).plot.hist(
-        bins=np.arange(0, HORIZON * STEP_HOURS + 12, 12), ax=axes[0], color="#264653")
+    hours = episodes["n_decisions"] * STEP_HOURS
+    hours.plot.hist(bins=np.arange(0, hours.max() + 24, 24), ax=axes[0], color="#264653")
     axes[0].set_xlabel("episode length (hours)")
     axes[0].set_yscale("log")
     episodes["max_level"].map(dict(enumerate(LEVELS))).value_counts().reindex(LEVELS[1:]).plot.bar(ax=axes[1], color="#2a9d8f")
