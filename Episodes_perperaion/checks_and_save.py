@@ -11,8 +11,7 @@ import zipfile
 import numpy as np
 import pandas as pd
 
-from config import (ACTION_LABELS, ACTION_NAMES, AGE_EDGES, CHECK_OF_LEVEL, DECISION_FARMS, FLAG_RULES, HORIZON,
-                    INPUT_ROOT, LAMBDA, LEVELS, NORMAL, NORMAL_STREAK, SEED, SPLIT_SEED, STATE_NAMES, STATE_OF_LEVEL,
+from config import (ACTION_LABELS, ACTION_NAMES, AGE_EDGES, CHECK_OF_LEVEL, DECISION_FARMS, FLAG_RULES, INPUT_ROOT, LAMBDA, LEVELS, NORMAL, NORMAL_STREAK, SEED, SPLIT_SEED, STATE_NAMES, STATE_OF_LEVEL,
                     STEP_HOURS, TAU, TREAT_WINDOW_HOURS, USE_MM_EXTRAS, Z_FLOOR, Z_MAX)
 
 
@@ -53,13 +52,31 @@ def run_checks(decision, steps, train_cows, input_root=INPUT_ROOT):
     else:
         print("no farmpulse_simulator.zip in the input folder; skipping the comparison with the saved P")
 
-    assert steps.groupby("case_id")["ts"].apply(lambda t: (t.diff().dropna() == pd.Timedelta(hours=STEP_HOURS)).all()).all(), \
-        "an episode jumps over a data gap"
-    assert (steps.groupby("case_id")["step"].max() <= HORIZON).all(), "an episode is longer than the horizon"
-    assert steps.loc[steps["terminal"], "level"].eq(NORMAL).all(), "a terminal state is not Normal"
-    assert steps.groupby("case_id")["level"].first().gt(NORMAL).all(), "an episode starts Normal"
+    check_episodes(decision, steps)
     print("all episode checks passed")
     return P
+
+
+def check_episodes(decision, steps):
+    """The episode rules: start above Normal, end only at NORMAL_STREAK Normal hours in a row or at the cow's last row."""
+    steps = steps.sort_values(["case_id", "step"])
+    assert steps.groupby("cow_id")["ts"].is_monotonic_increasing.all(), "steps are not in time order per cow"
+    assert steps.groupby("case_id")["level"].first().gt(NORMAL).all(), "an episode starts Normal"
+
+    # the run of Normal hours reaches NORMAL_STREAK exactly at the last tuple of a terminal episode, never elsewhere
+    normal = steps["level"].eq(NORMAL)
+    run = (~normal).groupby(steps["case_id"]).cumsum()
+    streak = normal.astype(int).groupby([steps["case_id"], run]).cumsum()
+    assert (streak.eq(NORMAL_STREAK) == steps["terminal"]).all(), "an episode does not end at the 6th Normal hour"
+
+    last = steps.groupby("case_id").tail(1)
+    assert (last["terminal"] ^ last["truncated"]).all(), "an episode has no single end reason"
+    cow_end = decision.groupby("cow_id")["ts"].max()
+    assert last.loc[last["truncated"], "ts"].eq(last.loc[last["truncated"], "cow_id"].map(cow_end)).all(), \
+        "a cow_changed episode does not end at the cow's last row"
+    assert last.groupby("cow_id")["truncated"].sum().le(1).all(), "a cow has more than one cow_changed episode"
+    assert last["logged_action"].isna().all(), "the last tuple of an episode has an action"
+    assert (decision["level"] > NORMAL).sum() == (steps["level"] > NORMAL).sum(), "a sick hour is outside every episode"
 
 
 def save_outputs(out_dir, records, snapshots, steps, episodes, split, tuples, use_mmcows):
@@ -76,7 +93,7 @@ def save_outputs(out_dir, records, snapshots, steps, episodes, split, tuples, us
 
     config = {
         "STEP_HOURS": STEP_HOURS, "TAU": TAU, "Z_MAX": Z_MAX, "LAMBDA": LAMBDA, "FLAG_RULES": FLAG_RULES,
-        "Z_FLOOR": Z_FLOOR, "LEVELS": LEVELS, "AGE_EDGES": AGE_EDGES, "HORIZON": HORIZON,
+        "Z_FLOOR": Z_FLOOR, "LEVELS": LEVELS, "AGE_EDGES": AGE_EDGES,
         "NORMAL_STREAK": NORMAL_STREAK, "TREAT_WINDOW_HOURS": TREAT_WINDOW_HOURS, "DECISION_FARMS": DECISION_FARMS,
         "STATES": STATE_NAMES, "ACTIONS": ACTION_NAMES, "STATE_OF_LEVEL": {int(k): v for k, v in STATE_OF_LEVEL.items()},
         "LOGGED_CHECK_OF_LEVEL": {int(k): ACTION_LABELS[v] for k, v in CHECK_OF_LEVEL.items()},

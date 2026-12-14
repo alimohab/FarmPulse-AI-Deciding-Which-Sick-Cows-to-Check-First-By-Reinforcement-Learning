@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config  # noqa: E402
 from checks_and_save import run_checks, save_outputs, zip_outputs  # noqa: E402
 from data_sources import find_inrae_paths, get_mm_root  # noqa: E402
-from episodes import (all_episode_tuples, build_decision, build_episodes, hysteresis_report,  # noqa: E402
+from episodes import (all_episode_tuples, build_decision, build_episodes, episode_report,  # noqa: E402
                       plot_episodes, show_example)
 from load_inrae import load_inrae_hourly  # noqa: E402
 from load_mmcows import load_mm_extras, load_mm_hourly  # noqa: E402
@@ -76,8 +76,7 @@ def main(argv=None):
     decision = build_decision(records)
 
     section("6.2 Cutting the snapshots into episodes")
-    print(f"Effect of hysteresis (streak in snapshots = hours; the default NORMAL_STREAK is {config.NORMAL_STREAK}):")
-    print(hysteresis_report(decision))
+    print(f"An episode ends at {config.NORMAL_STREAK} Normal hours in a row or at the cow's last row")
     snapshots, steps, episodes = build_episodes(decision)
 
     section("6.3 What the episodes look like")
@@ -95,6 +94,9 @@ def main(argv=None):
     save_outputs(config.OUT_DIR, records, snapshots, steps, episodes, split, tuples, use_mmcows)
     if not args.no_zip:
         zip_outputs(config.OUT_DIR)
+
+    section("Episode report")
+    episode_report(episodes, steps)
 
 
 if __name__ == "__main__":
