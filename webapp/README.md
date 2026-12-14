@@ -7,15 +7,28 @@ A small website to show the project: try a cow, simulate a case, and view the re
 - **Photos:** `static/img/`, from Wikimedia Commons under CC BY-SA. Keep the credits in the page footer and in [`static/img/CREDITS.md`](static/img/CREDITS.md).
 - **Data:** `data/` holds the 2-action against 4-action comparison on 10 seeds, and the scripts that made it.
 
+## Two versions
+
+The same site shows either version of the project. They differ in how a sick case ends. `versions.json` describes them.
+
+| Version | A case ends after | Models read from | Local address | Published at |
+|---|---|---|---|---|
+| 1 | 1 normal hour | `New-outputs/` | <http://127.0.0.1:8000> | the site's root |
+| 2 | 6 normal hours in a row | `New-outputs/v2/` | <http://127.0.0.1:8001> | `/v2/` |
+
 ## Run
 
-From the repository folder:
+From the repository folder, each in its own terminal:
 
 ```powershell
 python webapp/server.py
 ```
 
-Then open <http://127.0.0.1:8000>.
+```powershell
+python webapp/server.py v2
+```
+
+Then open <http://127.0.0.1:8000> or <http://127.0.0.1:8001>. Each page has a link to the other.
 
 Or with Docker:
 
@@ -27,9 +40,13 @@ docker build -f webapp/Dockerfile -t farmpulse-web .
 docker run --rm -p 127.0.0.1:8000:8000 farmpulse-web
 ```
 
+```powershell
+docker run --rm -p 127.0.0.1:8001:8000 -e FARMPULSE_VERSION=v2 farmpulse-web
+```
+
 ## Publish for free (GitHub Pages)
 
-GitHub Pages only serves files, so `build_static.py` makes a copy in `docs/` that needs no server. There, `browser/backend.js` answers in the visitor's browser what `server.py` answers locally. Suggestions and cow scoring are the same. Simulation averages differ very slightly, because the random numbers differ.
+GitHub Pages only serves files, so `build_static.py` makes copies that need no server: version 1 in `docs/` and version 2 in `docs/v2/`. There, `browser/backend.js` answers in the visitor's browser what `server.py` answers locally. Suggestions and cow scoring are the same. Simulation averages differ very slightly, because the random numbers differ.
 
 ```powershell
 python webapp/build_static.py

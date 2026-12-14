@@ -1,14 +1,17 @@
 """FarmPulse web app: a small backend over the team's saved models.
 
-    python webapp/server.py            then open http://127.0.0.1:8000
+    python webapp/server.py            version 1, then open http://127.0.0.1:8000
+    python webapp/server.py v2         version 2, then open http://127.0.0.1:8001
 
 Needs only NumPy. Models, simulator code and result tables are read straight from the zips in
-New-outputs/, so the site always shows what the notebooks produced.
+New-outputs/, so the site always shows what the notebooks produced. versions.json describes the two
+versions (they differ in how a sick case ends).
 """
 import csv
 import io
 import json
 import os
+import sys
 import types
 import zipfile
 from http import HTTPStatus
@@ -19,9 +22,12 @@ from urllib.parse import parse_qs, urlparse
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-OUTPUTS = HERE.parent / "New-outputs"
+VERSIONS = json.loads((HERE / "versions.json").read_text(encoding="utf-8"))
+VERSION_ID = next((a for a in sys.argv[1:] if a in VERSIONS), os.environ.get("FARMPULSE_VERSION", "v1"))
+VERSION = VERSIONS[VERSION_ID]
+OUTPUTS = HERE.parent / VERSION["outputs"]
 STATIC = HERE / "static"
-DATA = HERE / "data"
+DATA = HERE / VERSION["data"]
 ALGOS = {"ppo": "PPO", "qlearning": "Q-learning", "dqn": "Double DQN"}
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -51,10 +57,11 @@ def load_all():
         blob = io.BytesIO(read_zip(algo, f"models/farmpulse_{algo}_deployed.npz"))
         models[algo] = (core.load_dqn if algo == "dqn" else core.load_model)(blob)
     sim_data = np.load(io.BytesIO(read_zip("ppo", "models/farmpulse_simulator.npz")))
-    return cores, models, np.asarray(sim_data["P"]), float(sim_data["vet_effect"])
+    p_normal = np.asarray(sim_data["P_normal"]) if "P_normal" in sim_data.files else None
+    return cores, models, np.asarray(sim_data["P"]), float(sim_data["vet_effect"]), p_normal
 
 
-CORES, MODELS, P, VET_EFFECT = load_all()
+CORES, MODELS, P, VET_EFFECT, P_NORMAL = load_all()
 BASE = CORES["ppo"]  # simulator, priority rule and state names are the same in all three
 
 
@@ -70,6 +77,22 @@ def policy_for(name):
 
 
 POLICIES = {name: policy_for(name) for name in ["rule", *ALGOS]}
+
+
+def new_simulator():
+    return BASE.FarmSim(P, VET_EFFECT) if P_NORMAL is None else BASE.FarmSim(P, VET_EFFECT, P_NORMAL)
+
+
+def version_info():
+    other = VERSIONS[VERSION["other"]]
+    return {
+        **{key: VERSION[key] for key in ("name", "rule", "cases", "about")},
+        "other_name": other["name"],
+        "other_rule": other["rule"],
+        "other_port": other["port"],
+        # relative address between the two published copies (docs/ and docs/v2/)
+        "other_path": "../" if VERSION["docs"] else f"{other['docs']}/",
+    }
 
 
 def suggest(level, age):
@@ -182,7 +205,7 @@ def play(sim, policy, level, age, rng):
 
 
 def simulate(level, age, seed, runs=2000):
-    sim = BASE.FarmSim(P, VET_EFFECT)
+    sim = new_simulator()
     out = {}
     for name, policy in POLICIES.items():
         rng = np.random.default_rng(seed)
@@ -267,6 +290,8 @@ class Handler(BaseHTTPRequestHandler):
             if url.path in STATIC_FILES:
                 name, content_type = STATIC_FILES[url.path]
                 return self.send((STATIC / name).read_bytes(), content_type)
+            if url.path == "/api/version":
+                return self.send_json(version_info())
             if url.path == "/api/results":
                 return self.send_json(RESULTS)
             if url.path == "/api/suggest":
@@ -286,6 +311,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    host, port = os.environ.get("HOST", "127.0.0.1"), int(os.environ.get("PORT", "8000"))
-    print(f"FarmPulse web app on http://{'127.0.0.1' if host == '0.0.0.0' else host}:{port}", flush=True)
+    host, port = os.environ.get("HOST", "127.0.0.1"), int(os.environ.get("PORT", VERSION["port"]))
+    print(f"FarmPulse web app, {VERSION['name']}, on http://{'127.0.0.1' if host == '0.0.0.0' else host}:{port}", flush=True)
     ThreadingHTTPServer((host, port), Handler).serve_forever()
