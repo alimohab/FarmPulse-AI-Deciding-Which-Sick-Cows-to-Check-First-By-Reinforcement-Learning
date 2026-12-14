@@ -1,0 +1,5 @@
+outputs/
+__pycache__/
+# the dataset stays local (large files, licence not yet confirmed); remove these lines to commit it
+data/*
+!data/README.md

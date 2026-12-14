@@ -1,0 +1,10 @@
+{
+  "deployed_seed": 2,
+  "obs_dim": 16,
+  "n_actions": 4,
+  "hidden": [
+    64,
+    64
+  ],
+  "activation": "tanh"
+}
