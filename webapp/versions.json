@@ -34,6 +34,6 @@
     "docs": "v3",
     "port": 8002,
     "cases": 64929,
-    "about": "The cases in the data end after 6 normal hours in a row (the median case lasts 9 hours). In the simulator where the agents learn, a case ends at the first normal hour, so a cow that looks normal for a while cannot fall sick again there."
+    "about": "The cases in the data end after 6 normal hours in a row (the median case is 10 hours long, the last 6 of them normal). In the simulator where the agents learn, a case ends at the first normal hour, so a cow that looks normal for a while cannot fall sick again there."
   }
 }
