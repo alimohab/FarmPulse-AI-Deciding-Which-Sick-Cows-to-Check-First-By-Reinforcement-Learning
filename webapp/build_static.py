@@ -1,4 +1,4 @@
-"""Build docs/ (version 1) and docs/v2/ (version 2): copies of the website that need no server, for GitHub Pages.
+"""Build docs/ (version 1), docs/v2/ and docs/v3/: copies of the website that need no server, for GitHub Pages.
 
     python webapp/build_static.py
 
@@ -80,7 +80,7 @@ if __name__ == "__main__":
     else:
         if ROOT_DOCS.exists():
             shutil.rmtree(ROOT_DOCS)
-        for version in VERSIONS:  # v1 first: v2 goes in a folder inside it
+        for version in VERSIONS:  # v1 first: the others go in folders inside it
             subprocess.run([sys.executable, "-B", __file__], env={**os.environ, "FARMPULSE_VERSION": version}, check=True)
         files = [f for f in ROOT_DOCS.rglob("*") if f.is_file()]
         print(f"docs/: {len(files)} files, {sum(f.stat().st_size for f in files) / 1e6:.1f} MB")
