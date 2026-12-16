@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FarmPulse episodes dashboard</title>
+<!-- Template for visualize_episodes.py: the script puts the data into the <script id="data"> tag below. -->
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, .10); --hl: #191919;
+  --normal: #bdbdbd; --sev1: #84b9f3; --sev2: #338ced; --sev3: #1b64be; --sev4: #0e3d7e;
+  --cat1: #257de0; --cat2: #f47230; --cat3: #00b894; --cat4: #f2a600;
+  --seq0: #eef5fe; --seq1: #9dc8f7; --seq2: #338ced; --seq3: #1757ac; --seq4: #0e3d7e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c; --grid: #303030; --axis: #474747;
+    --border: rgba(255, 255, 255, .10); --hl: #efefef;
+    --normal: #5e5e5e; --sev1: #1757ac; --sev2: #2370cd; --sev3: #519ced; --sev4: #9dc8f7;
+    --cat1: #338ced; --cat2: #e76624; --cat3: #00a888; --cat4: #d28e05;
+    --seq0: #1d2633; --seq1: #1757ac; --seq2: #2370cd; --seq3: #519ced; --seq4: #9dc8f7;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { padding: 18px 24px 4px; }
+h1 { font-size: 18px; margin: 0; }
+.sub { color: var(--ink2); margin: 2px 0 0; }
+.filters { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 12px; align-items: end;
+  padding: 10px 24px; background: var(--page); border-bottom: 1px solid var(--border); }
+.filters label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--ink2); }
+select, input, button { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; padding: 5px 8px; }
+button { cursor: pointer; }
+button:hover { background: color-mix(in srgb, var(--ink) 6%, var(--surface)); }
+.scope { color: var(--ink2); font-size: 12px; margin-left: auto; align-self: center; }
+main { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; padding: 16px 24px 32px; }
+.kpis { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; }
+.kpi b { display: block; font-size: 11px; font-weight: 600; color: var(--ink2); text-transform: uppercase; letter-spacing: .02em; }
+.kpi span { display: block; font-size: 24px; margin: 2px 0; }
+.kpi small { color: var(--ink2); font-size: 11px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; min-width: 0; }
+.card h2 { font-size: 13px; margin: 0; }
+.card p { margin: 2px 0 6px; color: var(--ink2); font-size: 11.5px; }
+.w3 { grid-column: span 3; } .w4 { grid-column: span 4; } .w5 { grid-column: span 5; } .w6 { grid-column: span 6; }
+.w7 { grid-column: span 7; } .w8 { grid-column: span 8; } .w12 { grid-column: 1 / -1; }
+@media (max-width: 1100px) { .w3, .w4, .w5, .w6, .w7, .w8 { grid-column: 1 / -1; } }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11.5px; color: var(--ink2); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+svg { display: block; overflow: visible; }
+svg text { fill: var(--ink2); font-size: 11px; font-variant-numeric: tabular-nums; }
+svg text.v { fill: var(--ink); }
+svg [tabindex]:focus { outline: none; }
+.multi { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.tablewrap { max-height: 380px; overflow: auto; border-top: 1px solid var(--grid); }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 12px; }
+th, td { padding: 4px 8px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { position: sticky; top: 0; background: var(--surface); color: var(--ink2); font-weight: 600; cursor: pointer; user-select: none; }
+tbody tr { cursor: pointer; }
+tbody tr:hover td { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+tbody tr.sel td { background: color-mix(in srgb, var(--cat1) 16%, transparent); }
+.empty { color: var(--ink2); padding: 40px 0; text-align: center; }
+#tip { position: fixed; z-index: 10; display: none; pointer-events: none; max-width: 280px; padding: 6px 9px; font-size: 12px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .18); }
+#tip .t { color: var(--ink2); margin-bottom: 2px; }
+#tip .r { display: flex; align-items: center; gap: 6px; }
+#tip .k { width: 12px; height: 2px; flex: none; }
+#tip strong { font-variant-numeric: tabular-nums; }
+#tip .r span { color: var(--ink2); }
+</style>
+</head>
+<body>
+<header>
+  <h1>FarmPulse episodes</h1>
+  <p class="sub" id="sub"></p>
+</header>
+
+<div class="filters">
+  <label>Farm <select id="f-farm"></select></label>
+  <label>Split column <select id="f-scheme"><option value="strat">split_strat</option><option value="repo">split_repo</option></select></label>
+  <label>Split <select id="f-split"><option value="all">All</option><option>train</option><option>val</option><option>test</option></select></label>
+  <label>Cow <input id="f-cow" list="cow-list" placeholder="all cows (type an id)" size="22"></label>
+  <datalist id="cow-list"></datalist>
+  <button id="f-reset" type="button">Reset</button>
+  <span class="scope" id="scope"></span>
+</div>
+
+<main>
+  <section class="kpis" id="kpis"></section>
+
+  <section class="card w8">
+    <h2>Episode length</h2>
+    <p>Hours per episode (1 tuple = 1 hour). Dashed lines: median, mean and p90.</p>
+    <div id="c-len"></div>
+  </section>
+  <section class="card w4">
+    <h2>Length by the worst level reached</h2>
+    <p>Box p25–p75, line = median, whiskers p10–p90</p>
+    <div id="c-lvl"></div>
+  </section>
+
+  <section class="card w12">
+    <h2>Episodes per cow</h2>
+    <p>Each bar is one cow, sorted by its number of episodes. Click a bar to select that cow; click it again to clear.</p>
+    <div class="legend" id="lg-farm"></div>
+    <div id="c-cows"></div>
+  </section>
+
+  <section class="card w4">
+    <h2>States over all tuples</h2>
+    <p>Hours spent in each state inside episodes</p>
+    <div id="c-states"></div>
+  </section>
+  <section class="card w4">
+    <h2>Logged actions</h2>
+    <p>Normal hours and each episode's last tuple have no action</p>
+    <div id="c-actions"></div>
+  </section>
+  <section class="card w4">
+    <h2>State × action</h2>
+    <p>Tuple counts; empty cells never occur</p>
+    <div id="c-sa"></div>
+  </section>
+
+  <section class="card w4">
+    <h2>Hour-to-hour transitions</h2>
+    <p>P(next hour's state | state) inside episodes; each row sums to 1</p>
+    <div id="c-tr"></div>
+  </section>
+  <section class="card w8">
+    <h2>State mix by hour inside the episode</h2>
+    <p>Share of the episodes still running at each hour (first 48 hours)</p>
+    <div class="legend" id="lg-state"></div>
+    <div id="c-mix"></div>
+  </section>
+
+  <section class="card w12">
+    <h2>Behaviour by state</h2>
+    <p>Mean ± 1 standard deviation per state. Drinking is only measured on farm 5.</p>
+    <div class="multi" id="c-beh"></div>
+  </section>
+
+  <section class="card w7">
+    <h2>Cows and their episodes</h2>
+    <p>Click a row to select the cow. Click a column heading to sort.</p>
+    <input id="t-search" placeholder="search cow id" size="18" style="margin-bottom:6px">
+    <div class="tablewrap"><table id="t-cows"></table></div>
+  </section>
+  <section class="card w5">
+    <h2 id="cow-title">Episodes of the selected cow</h2>
+    <p id="cow-sub">Each dot is one episode: when it started and how many hours it lasted, coloured by its worst level.</p>
+    <div class="legend" id="lg-lvl"></div>
+    <div id="c-cow"></div>
+  </section>
+</main>
+<div id="tip" role="tooltip"></div>
+
+<script id="data" type="application/json">/*__DATA__*/</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const NS = "http://www.w3.org/2000/svg";
+const nf = new Intl.NumberFormat("en-US");
+const f1 = v => (Number.isFinite(v) ? v : 0).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const pct = (a, b) => (b ? (100 * a / b).toFixed(1) : "0.0") + "%";
+const SPL = ["train", "val", "test"];
+const LV = ["Normal", "Low", "Medium", "High", "Urgent"];
+const ST = ["Normal", "S4 Low", "S3 Medium", "S2 High", "S1 Urgent"];
+const AC = ["A1 call vet now", "A2 check in 6 h", "A3 check in 12 h", "A4 check in 24 h", "no action"];
+const BEH = D.meta.beh, H = D.meta.mixH, BASE = Date.parse(D.meta.base);
+const nCow = D.cows.id.length, nEp = D.ep.len.length, MAXLEN = Math.max(...D.ep.len);
+const S = { farm: "all", scheme: "strat", split: "all", cow: null };
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const sev = l => cssv(["--normal", "--sev1", "--sev2", "--sev3", "--sev4"][l]);
+const act = a => cssv(["--cat1", "--cat2", "--cat3", "--cat4", "--normal"][a]);
+const farmC = f => cssv(f === 4 ? "--cat1" : f === 5 ? "--cat2" : "--cat3");
+const date = h => new Date(BASE + h * 3600e3).toISOString().slice(0, 16).replace("T", " ");
+
+// episodes are stored grouped by cow: first index and count per cow
+const cowFirst = new Int32Array(nCow).fill(-1), cowCount = new Int32Array(nCow);
+for (let i = 0; i < nEp; i++) { const c = D.ep.cow[i]; if (cowFirst[c] < 0) cowFirst[c] = i; cowCount[c]++; }
+
+// ------------------------------------------------------------ small svg helpers
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(p, x, y, s, attrs) { const t = el("text", Object.assign({ x, y }, attrs || {}), p); t.textContent = s; return t; }
+function svgIn(host, h) {
+  if (typeof host === "string") host = document.getElementById(host);
+  host.replaceChildren();
+  const w = Math.max(220, host.clientWidth);
+  return [el("svg", { width: w, height: h, viewBox: `0 0 ${w} ${h}`, role: "img" }, host), w];
+}
+function ticks(max, n = 4) {
+  if (!(max > 0)) return [0, 1];
+  const raw = max / n, p = 10 ** Math.floor(Math.log10(raw)), m = raw / p;
+  const step = (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
+  const t = [];
+  for (let v = 0; v < max + step * 0.999; v += step) t.push(+v.toPrecision(12));
+  return t;
+}
+function short(v) {
+  const a = Math.abs(v);
+  if (a >= 1e6) return (v / 1e6).toFixed(a >= 1e7 ? 0 : 1) + "M";
+  if (a >= 1e3) return (v / 1e3).toFixed(a >= 1e4 ? 0 : 1) + "k";
+  return Number.isInteger(v) ? nf.format(v) : v.toFixed(v < 1 ? 2 : 1);
+}
+function yAxis(s, x0, x1, y, tk, f = short) {
+  for (const v of tk) {
+    const yy = y(v);
+    el("line", { x1: x0, x2: x1, y1: yy, y2: yy, stroke: cssv("--grid") }, s);
+    txt(s, x0 - 6, yy + 4, f(v), { "text-anchor": "end" });
+  }
+}
+function barPath(x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h));
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+function mix(a, b, t) {
+  const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const A = p(a), B = p(b);
+  return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, "0")).join("");
+}
+function lum(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+  return .2126 * r + .7152 * g + .0722 * b;
+}
+function ramp(t) {            // one blue, light -> dark (dark mode: dark -> light), through five steps
+  const stops = [0, 1, 2, 3, 4].map(i => cssv("--seq" + i)), x = Math.max(0, Math.min(1, t)) * 4, i = Math.min(3, Math.floor(x));
+  return mix(stops[i], stops[i + 1], x - i);
+}
+const inkOn = fill => lum(fill) > .32 ? "#191919" : "#ffffff";
+
+// ------------------------------------------------------------ tooltip
+const tip = document.getElementById("tip");
+function showTip(e, title, rows) {
+  tip.replaceChildren();
+  if (title) { const d = document.createElement("div"); d.className = "t"; d.textContent = title; tip.appendChild(d); }
+  for (const [v, l, c] of rows) {
+    const r = document.createElement("div"); r.className = "r";
+    if (c) { const k = document.createElement("span"); k.className = "k"; k.style.background = c; r.appendChild(k); }
+    const st = document.createElement("strong"); st.textContent = v; r.appendChild(st);
+    if (l) { const sp = document.createElement("span"); sp.textContent = l; r.appendChild(sp); }
+    tip.appendChild(r);
+  }
+  tip.style.display = "block";
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.max(8, Math.min(e.clientX + 14, innerWidth - w - 8)) + "px";
+  tip.style.top = (e.clientY + 14 + h > innerHeight ? e.clientY - h - 10 : e.clientY + 14) + "px";
+}
+const hideTip = () => { tip.style.display = "none"; };
+function hover(node, fn, mark) {
+  node.setAttribute("tabindex", "0");
+  const on = e => { fn(e); if (mark) mark.setAttribute("stroke", cssv("--hl")); };
+  const off = () => { hideTip(); if (mark) mark.removeAttribute("stroke"); };
+  node.addEventListener("pointermove", on);
+  node.addEventListener("pointerleave", off);
+  node.addEventListener("focus", () => { const r = node.getBoundingClientRect(); on({ clientX: r.x + r.width / 2, clientY: r.y }); });
+  node.addEventListener("blur", off);
+}
+
+// ------------------------------------------------------------ chart types
+function barChart(id, items, o = {}) {
+  const h = o.h || 220, [s, w] = svgIn(id, h);
+  const m = { l: 46, r: 8, t: 16, b: o.xTitle ? 46 : 32 };
+  const top = ticks(Math.max(1, ...items.map(d => d.value)));
+  const ymax = top[top.length - 1], y = v => m.t + (h - m.t - m.b) * (1 - v / ymax);
+  yAxis(s, m.l, w - m.r, y, top);
+  const bw = (w - m.l - m.r) / Math.max(1, items.length), gap = Math.min(2, bw * .25);
+  items.forEach((d, i) => {
+    const x = m.l + i * bw;
+    const bar = el("path", { d: barPath(x + gap / 2, y(d.value), Math.max(.6, bw - gap), y(0) - y(d.value), bw > 10 ? 4 : 0),
+      fill: d.color, "stroke-width": 1.5 }, s);
+    if (o.dim && o.dim(d)) bar.setAttribute("opacity", .3);
+    const hit = el("rect", { x, y: m.t, width: bw, height: h - m.t - m.b, fill: "transparent" }, s);
+    hover(hit, e => showTip(e, d.title || d.label, d.rows || [[nf.format(d.value), "", d.color]]), bar);
+    if (o.onClick) { hit.style.cursor = "pointer"; hit.addEventListener("click", () => o.onClick(d)); }
+    if (d.label && (o.every ? i % o.every === 0 : true)) txt(s, x + bw / 2, h - m.b + 14, d.label, { "text-anchor": "middle" });
+    if (d.label2) txt(s, x + bw / 2, h - m.b + 27, d.label2, { "text-anchor": "middle" });
+    if (o.values && bw > 26) txt(s, x + bw / 2, y(d.value) - 4, short(d.value), { "text-anchor": "middle", class: "v" });
+  });
+  el("line", { x1: m.l, x2: w - m.r, y1: y(0), y2: y(0), stroke: cssv("--axis") }, s);
+  if (o.xTitle) txt(s, (m.l + w - m.r) / 2, h - 4, o.xTitle, { "text-anchor": "middle" });
+  if (o.yTitle) txt(s, 4, m.t - 6, o.yTitle);
+  return { s, w, h, m, bw, y };
+}
+
+function heatmap(id, rows, cols, val, o) {
+  const cell = 34, m = { l: 78, t: 6, b: 34 }, h = m.t + rows.length * cell + m.b;
+  const [s, w] = svgIn(id, h);
+  const cw = (w - m.l - 4) / cols.length;
+  rows.forEach((rl, i) => {
+    txt(s, m.l - 6, m.t + i * cell + cell / 2 + 4, rl, { "text-anchor": "end" });
+    cols.forEach((cl, j) => {
+      const v = val[i][j], x = m.l + j * cw, yy = m.t + i * cell;
+      const fill = v > 0 ? ramp(o.scale(v)) : cssv("--surface");
+      const r = el("rect", { x: x + 1, y: yy + 1, width: cw - 2, height: cell - 2, rx: 3, fill, "stroke-width": 1.5 }, s);
+      if (v > 0) txt(s, x + cw / 2, yy + cell / 2 + 4, o.fmt(v), { "text-anchor": "middle", style: `fill:${inkOn(fill)}` });
+      hover(r, e => showTip(e, `${rl} → ${cl}`, o.rows(i, j)), r);
+    });
+  });
+  cols.forEach((cl, j) => txt(s, m.l + j * cw + cw / 2, h - m.b + 16, cl, { "text-anchor": "middle" }));
+  if (o.xTitle) txt(s, m.l + (w - m.l) / 2, h - 4, o.xTitle, { "text-anchor": "middle" });
+}
+
+function boxChart(id, groups) {
+  const h = 250, [s, w] = svgIn(id, h), m = { l: 40, r: 8, t: 26, b: 46 };
+  const tk = ticks(Math.max(1, ...groups.map(g => g.q ? g.q[4] : 0)));
+  const ymax = tk[tk.length - 1], y = v => m.t + (h - m.t - m.b) * (1 - v / ymax);
+  yAxis(s, m.l, w - m.r, y, tk);
+  txt(s, 4, 10, "hours");
+  const bw = (w - m.l - m.r) / groups.length;
+  groups.forEach((g, i) => {
+    const cx = m.l + i * bw + bw / 2, bx = Math.min(44, bw * .55);
+    txt(s, cx, h - m.b + 14, g.label, { "text-anchor": "middle" });
+    txt(s, cx, h - m.b + 27, g.n ? `n=${short(g.n)}` : "n=0", { "text-anchor": "middle" });
+    if (!g.q) return;
+    const [p10, p25, p50, p75, p90] = g.q;
+    el("line", { x1: cx, x2: cx, y1: y(p90), y2: y(p10), stroke: cssv("--ink2") }, s);
+    const box = el("rect", { x: cx - bx / 2, y: y(p75), width: bx, height: Math.max(1, y(p25) - y(p75)), rx: 3, fill: g.color, "stroke-width": 1.5 }, s);
+    el("line", { x1: cx - bx / 2, x2: cx + bx / 2, y1: y(p50), y2: y(p50), stroke: inkOn(g.color), "stroke-width": 2 }, s);
+    const hit = el("rect", { x: m.l + i * bw, y: m.t, width: bw, height: h - m.t - m.b, fill: "transparent" }, s);
+    hover(hit, e => showTip(e, `worst level ${g.label}`, [[nf.format(g.n), "episodes", g.color], [`${f1(g.mean)} h`, "mean"],
+      [`${p50} h`, "median"], [`${p25}–${p75} h`, "p25–p75"], [`${p10}–${p90} h`, "p10–p90"]]), box);
+  });
+}
+
+function legend(id, items) {
+  const host = document.getElementById(id); host.replaceChildren();
+  for (const [label, color] of items) {
+    const sp = document.createElement("span"), i = document.createElement("i");
+    i.style.background = color; sp.appendChild(i); sp.appendChild(document.createTextNode(label)); host.appendChild(sp);
+  }
+}
+
+// ------------------------------------------------------------ data for the current filter
+function quantileFromHist(hist, n, q) {
+  if (!n) return 0;
+  const at = k => { let c = 0; for (let L = 0; L < hist.length; L++) { c += hist[L]; if (c > k) return L; } return hist.length - 1; };
+  const pos = q * (n - 1), lo = Math.floor(pos), hi = Math.ceil(pos), a = at(lo);
+  return lo === hi ? a : a + (at(hi) - a) * (pos - lo);
+}
+function sortedQ(a, q) { const pos = q * (a.length - 1), lo = Math.floor(pos), hi = Math.ceil(pos); return a[lo] + (a[hi] - a[lo]) * (pos - lo); }
+
+function compute() {
+  const split = S.scheme === "strat" ? D.cows.strat : D.cows.repo, want = SPL.indexOf(S.split);
+  const base = new Uint8Array(nCow), on = new Uint8Array(nCow);
+  for (let c = 0; c < nCow; c++) {
+    base[c] = (S.farm === "all" || D.cows.farm[c] === +S.farm) && (S.split === "all" || split[c] === want) ? 1 : 0;
+    on[c] = base[c] && (S.cow === null || S.cow === c) ? 1 : 0;
+  }
+  const E = D.ep, hist = new Float64Array(MAXLEN + 1), byLvl = [[], [], [], [], []];
+  const perCow = new Int32Array(nCow), hrsCow = new Float64Array(nCow);
+  let n = 0, hours = 0, rec = 0, vetEp = 0, sick = 0;
+  for (let i = 0; i < nEp; i++) {
+    const c = E.cow[i];
+    if (!base[c]) continue;
+    perCow[c]++; hrsCow[c] += E.len[i];
+    if (!on[c]) continue;
+    const L = E.len[i];
+    n++; hours += L; hist[L]++; byLvl[E.ml[i]].push(L); sick += E.sick[i];
+    if (E.er[i] === 0) rec++;
+    if (E.vet[i] > 0) vetEp++;
+  }
+  const add = (acc, a) => { for (let k = 0; k < a.length; k++) acc[k] += a[k]; };
+  const st = new Float64Array(5), ac = new Float64Array(5), tr = new Float64Array(25), sa = new Float64Array(25), mx = new Float64Array(H * 5);
+  const bh = {}; BEH.forEach(b => { bh[b] = new Float64Array(15); });
+  let cows = 0;
+  for (let c = 0; c < nCow; c++) {
+    if (!on[c]) continue;
+    if (cowCount[c]) cows++;
+    add(st, D.pc.st[c]); add(ac, D.pc.ac[c]); add(tr, D.pc.tr[c]); add(sa, D.pc.sa[c]); add(mx, D.pc.mix[c]);
+    BEH.forEach(b => add(bh[b], D.pc.beh[b][c]));
+  }
+  let maxL = 0; for (let L = MAXLEN; L > 0; L--) if (hist[L]) { maxL = L; break; }
+  return { base, on, hist, byLvl, perCow, hrsCow, n, hours, rec, vetEp, sick, st, ac, tr, sa, mx, bh, cows, maxL,
+    mean: n ? hours / n : 0, median: quantileFromHist(hist, n, .5), p90: quantileFromHist(hist, n, .9), p99: quantileFromHist(hist, n, .99) };
+}
+
+// ------------------------------------------------------------ render
+function kpis(R) {
+  const tiles = [
+    ["Cows", nf.format(R.cows), S.cow === null ? "with at least one episode" : "selected"],
+    ["Episodes", nf.format(R.n), R.cows ? `${f1(R.n / R.cows)} per cow on average` : ""],
+    ["Tuples = hours", nf.format(R.hours), `${nf.format(Math.round(R.hours / 24))} cow-days`],
+    ["Average episode", `${f1(R.mean)} h`, `= ${(R.mean / 24).toFixed(2)} days`],
+    ["Median · p90", `${f1(R.median)} · ${f1(R.p90)} h`, `p99 ${f1(R.p99)} h · longest ${R.maxL} h`],
+    ["Sick hours", pct(R.sick, R.hours), "of tuples are S1–S4"],
+    ["Ended by recovery", pct(R.rec, R.n), `${nf.format(R.n - R.rec)} ended at the cow's last row`],
+    ["Episodes with A1", pct(R.vetEp, R.n), "at least one 'call vet now' hour"],
+  ];
+  const host = document.getElementById("kpis"); host.replaceChildren();
+  for (const [b, v, sm] of tiles) {
+    const d = document.createElement("div"); d.className = "kpi";
+    for (const [tag, t] of [["b", b], ["span", v], ["small", sm]]) { const e = document.createElement(tag); e.textContent = t; d.appendChild(e); }
+    host.appendChild(d);
+  }
+}
+
+function render() {
+  const R = compute();
+  const split = S.scheme === "strat" ? D.cows.strat : D.cows.repo;
+  document.getElementById("scope").textContent = (S.cow !== null ? `cow ${D.cows.id[S.cow]} · ` : "") +
+    `${nf.format(R.n)} episodes · ${nf.format(R.hours)} hours`;
+  kpis(R);
+
+  // episode length histogram
+  let cum = 0;
+  const lenItems = [];
+  for (let L = 1; L <= Math.max(R.maxL, 12); L++) {
+    cum += R.hist[L];
+    lenItems.push({ value: R.hist[L], color: cssv("--cat1"), label: L % 12 === 0 ? String(L) : "", title: `${L} hours`,
+      rows: [[nf.format(R.hist[L]), "episodes", cssv("--cat1")], [pct(R.hist[L], R.n), "of episodes"], [pct(cum, R.n), `are ≤ ${L} h`]] });
+  }
+  const lc = barChart("c-len", lenItems, { h: 250, xTitle: "episode length (hours)" });
+  [["median", R.median], ["mean", R.mean], ["p90", R.p90]].forEach(([lab, v], k) => {
+    if (!R.n) return;
+    const x = lc.m.l + (v - .5) * lc.bw;
+    el("line", { x1: x, x2: x, y1: lc.m.t, y2: lc.h - lc.m.b, stroke: cssv("--ink"), "stroke-dasharray": "4 3", "pointer-events": "none" }, lc.s);
+    const t = txt(lc.s, x + 4, lc.m.t + 12 + k * 14, `${lab} ${f1(v)} h`, { class: "v", "pointer-events": "none" });
+    t.setAttribute("paint-order", "stroke"); t.setAttribute("stroke", cssv("--surface")); t.setAttribute("stroke-width", 3);
+  });
+
+  // length by worst level
+  boxChart("c-lvl", [1, 2, 3, 4].map(l => {
+    const a = R.byLvl[l].slice().sort((x, y) => x - y);
+    return { label: LV[l], color: sev(l), n: a.length, mean: a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0,
+      q: a.length ? [.1, .25, .5, .75, .9].map(q => Math.round(sortedQ(a, q) * 10) / 10) : null };
+  }));
+
+  // episodes per cow
+  const order = [...Array(nCow).keys()].filter(c => R.base[c] && R.perCow[c] > 0).sort((a, b) => R.perCow[b] - R.perCow[a]);
+  legend("lg-farm", [...new Set(order.map(c => D.cows.farm[c]))].sort().map(f => [`farm ${f}`, farmC(f)]));
+  barChart("c-cows", order.map(c => ({ key: c, value: R.perCow[c], color: farmC(D.cows.farm[c]), label: "", title: `cow ${D.cows.id[c]}`,
+    rows: [[nf.format(R.perCow[c]), "episodes", farmC(D.cows.farm[c])], [nf.format(R.hrsCow[c]), "hours in episodes"],
+      [`${f1(R.hrsCow[c] / R.perCow[c])} h`, "average length"], [`farm ${D.cows.farm[c]} · ${SPL[split[c]]}`, ""]] })),
+    { h: 200, dim: d => S.cow !== null && d.key !== S.cow, onClick: d => selectCow(S.cow === d.key ? null : d.key),
+      xTitle: `${order.length} cows, sorted by number of episodes` });
+
+  // states, actions, state x action
+  const stTot = R.st.reduce((a, b) => a + b, 0), acTot = R.ac.reduce((a, b) => a + b, 0);
+  barChart("c-states", [0, 1, 2, 3, 4].map(l => ({ value: R.st[l], color: sev(l), label: ST[l].split(" ")[0], label2: ST[l].split(" ")[1] || "",
+    title: ST[l], rows: [[nf.format(R.st[l]), "tuples (hours)", sev(l)], [pct(R.st[l], stTot), "of tuples"]] })), { h: 230, values: true });
+  barChart("c-actions", [0, 1, 2, 3, 4].map(a => ({ value: R.ac[a], color: act(a), label: AC[a].split(" ")[0], label2: a < 4 ? AC[a].split(" ").slice(-2).join(" ") : "null",
+    title: AC[a], rows: [[nf.format(R.ac[a]), "tuples", act(a)], [pct(R.ac[a], acTot), "of tuples"]] })), { h: 230, values: true });
+  const saMax = Math.max(1, ...R.sa);
+  heatmap("c-sa", ST, ["A1", "A2", "A3", "A4", "none"], [0, 1, 2, 3, 4].map(i => [0, 1, 2, 3, 4].map(j => R.sa[i * 5 + j])), {
+    scale: v => Math.log1p(v) / Math.log1p(saMax), fmt: short,
+    rows: (i, j) => [[nf.format(R.sa[i * 5 + j]), "tuples"], [pct(R.sa[i * 5 + j], R.st[i]), `of ${ST[i]} hours`]] });
+
+  // transitions
+  const P = [0, 1, 2, 3, 4].map(i => { const row = R.tr.slice(i * 5, i * 5 + 5), t = row.reduce((a, b) => a + b, 0); return row.map(v => t ? v / t : 0); });
+  heatmap("c-tr", ST, ["Normal", "S4", "S3", "S2", "S1"], P, { scale: v => v, fmt: v => v.toFixed(2), xTitle: "next hour's state",
+    rows: (i, j) => [[P[i][j].toFixed(3), "probability"], [nf.format(R.tr[i * 5 + j]), "transitions"]] });
+
+  // state mix by hour
+  legend("lg-state", ST.map((l, i) => [l, sev(i)]));
+  mixChart(R);
+
+  // behaviour
+  const bhost = document.getElementById("c-beh"); bhost.replaceChildren();
+  const cells = BEH.map(() => bhost.appendChild(document.createElement("div")));   // lay out the grid first, then size each chart
+  BEH.forEach((b, i) => behChart(cells[i], b, R.bh[b]));
+
+  cowTable(R, split);
+  cowEpisodes();
+}
+
+function mixChart(R) {
+  const h = 260, [s, w] = svgIn("c-mix", h), m = { l: 40, r: 10, t: 22, b: 32 };
+  const alive = [], share = [];
+  for (let t = 0; t < H; t++) {
+    let tot = 0; for (let l = 0; l < 5; l++) tot += R.mx[t * 5 + l];
+    alive.push(tot); share.push([0, 1, 2, 3, 4].map(l => tot ? R.mx[t * 5 + l] / tot : 0));
+  }
+  const x = t => m.l + (w - m.l - m.r) * t / (H - 1), y = v => m.t + (h - m.t - m.b) * (1 - v);
+  yAxis(s, m.l, w - m.r, y, [0, .25, .5, .75, 1], v => Math.round(v * 100) + "%");
+  const lo = new Array(H).fill(0);
+  for (let l = 0; l < 5; l++) {
+    const hi = lo.map((v, t) => v + share[t][l]);
+    let d = "M" + hi.map((v, t) => `${x(t)},${y(v)}`).join("L");
+    for (let t = H - 1; t >= 0; t--) d += `L${x(t)},${y(lo[t])}`;
+    el("path", { d: d + "Z", fill: sev(l), stroke: cssv("--surface"), "stroke-width": 1 }, s);
+    for (let t = 0; t < H; t++) lo[t] = hi[t];
+  }
+  for (const t of [0, 6, 12, 18, 24, 30, 36, 42, 47]) {
+    txt(s, x(t), h - m.b + 14, String(t), { "text-anchor": "middle" });
+  }
+  txt(s, (m.l + w - m.r) / 2, h - 4, "hour inside the episode (step)", { "text-anchor": "middle" });
+  const cross = el("line", { y1: m.t, y2: h - m.b, stroke: cssv("--ink"), "stroke-width": 1, visibility: "hidden" }, s);
+  const hit = el("rect", { x: m.l, y: m.t, width: w - m.l - m.r, height: h - m.t - m.b, fill: "transparent" }, s);
+  const at = e => { const r = s.getBoundingClientRect(); return Math.max(0, Math.min(H - 1, Math.round((e.clientX - r.x - m.l) / (w - m.l - m.r) * (H - 1)))); };
+  hit.addEventListener("pointermove", e => {
+    const t = at(e);
+    cross.setAttribute("x1", x(t)); cross.setAttribute("x2", x(t)); cross.setAttribute("visibility", "visible");
+    showTip(e, `hour ${t} · ${nf.format(alive[t])} episodes still running`, [4, 3, 2, 1, 0].map(l => [pct(share[t][l], 1), ST[l], sev(l)]));
+  });
+  hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+}
+
+function behChart(host, b, a) {
+  const h = 190, [s, w] = svgIn(host, h), m = { l: 38, r: 6, t: 22, b: 30 };
+  const stats = [0, 1, 2, 3, 4].map(l => {
+    const n = a[l * 3], mean = n ? a[l * 3 + 1] / n : NaN, sd = n ? Math.sqrt(Math.max(0, a[l * 3 + 2] / n - mean * mean)) : NaN;
+    return { n, mean, sd };
+  });
+  txt(s, 0, 12, b === "S_graded" ? "S_graded (score)" : `${b} (h)`, { class: "v", style: "font-weight:600" });
+  const ok = stats.filter(d => d.n);
+  if (!ok.length) { txt(s, w / 2, h / 2, "no values for this selection", { "text-anchor": "middle" }); return; }
+  const lo = Math.min(...ok.map(d => d.mean - d.sd)), hi = Math.max(...ok.map(d => d.mean + d.sd));
+  const tk = ticks(hi, 3).filter(v => v >= Math.min(0, lo));
+  const top = tk[tk.length - 1], bot = Math.min(0, lo);
+  const y = v => m.t + (h - m.t - m.b) * (1 - (v - bot) / (top - bot));
+  yAxis(s, m.l, w - m.r, y, tk);
+  const bw = (w - m.l - m.r) / 5;
+  stats.forEach((d, l) => {
+    const cx = m.l + bw * l + bw / 2;
+    txt(s, cx, h - m.b + 14, ["Normal", "S4", "S3", "S2", "S1"][l], { "text-anchor": "middle" });
+    if (!d.n) return;
+    el("line", { x1: cx, x2: cx, y1: y(d.mean + d.sd), y2: y(Math.max(bot, d.mean - d.sd)), stroke: sev(l), "stroke-width": 2 }, s);
+    const dot = el("circle", { cx, cy: y(d.mean), r: 5, fill: sev(l), stroke: cssv("--surface"), "stroke-width": 2 }, s);
+    const hit = el("rect", { x: cx - bw / 2, y: m.t, width: bw, height: h - m.t - m.b, fill: "transparent" }, s);
+    hover(hit, e => showTip(e, `${b} · ${ST[l]}`, [[d.mean.toFixed(2), "mean", sev(l)], [d.sd.toFixed(2), "standard deviation"], [nf.format(d.n), "tuples with a value"]]));
+    hit.addEventListener("pointerenter", () => dot.setAttribute("r", 7));
+    hit.addEventListener("pointerleave", () => dot.setAttribute("r", 5));
+  });
+}
+
+// ------------------------------------------------------------ cow table and selected cow
+const COLS = [
+  ["cow", "cow", c => D.cows.id[c]], ["farm", "farm", c => D.cows.farm[c]], ["split", "split", null],
+  ["episodes", "episodes", null], ["hours", "hours in episodes", null], ["mean", "mean length (h)", null],
+  ["obs", "observed hours", c => D.cows.obs[c]], ["share", "% of hours in episodes", null],
+];
+let sortKey = "episodes", sortDir = -1;
+function cowTable(R, split) {
+  const q = document.getElementById("t-search").value.trim().toLowerCase();
+  const val = (k, c) => ({ cow: D.cows.id[c], farm: D.cows.farm[c], split: SPL[split[c]], episodes: R.perCow[c], hours: R.hrsCow[c],
+    mean: R.perCow[c] ? R.hrsCow[c] / R.perCow[c] : 0, obs: D.cows.obs[c], share: D.cows.obs[c] ? R.hrsCow[c] / D.cows.obs[c] : 0 })[k];
+  const rows = [...Array(nCow).keys()].filter(c => R.base[c] && (!q || D.cows.id[c].toLowerCase().includes(q)));
+  rows.sort((a, b) => { const x = val(sortKey, a), y = val(sortKey, b); return (x < y ? -1 : x > y ? 1 : 0) * sortDir; });
+  const t = document.getElementById("t-cows"); t.replaceChildren();
+  const hr = t.createTHead().insertRow();
+  for (const [k, label] of COLS) {
+    const th = document.createElement("th"); th.textContent = label + (k === sortKey ? (sortDir > 0 ? " ▲" : " ▼") : "");
+    th.addEventListener("click", () => { sortDir = k === sortKey ? -sortDir : (k === "cow" || k === "split" ? 1 : -1); sortKey = k; render(); });
+    hr.appendChild(th);
+  }
+  const body = t.createTBody();
+  for (const c of rows) {
+    const tr = body.insertRow(); if (c === S.cow) tr.className = "sel";
+    const cells = [D.cows.id[c], D.cows.farm[c], SPL[split[c]], nf.format(R.perCow[c]), nf.format(R.hrsCow[c]),
+      f1(val("mean", c)), nf.format(D.cows.obs[c]), (100 * val("share", c)).toFixed(1) + "%"];
+    for (const v of cells) tr.insertCell().textContent = v;
+    tr.addEventListener("click", () => selectCow(S.cow === c ? null : c));
+  }
+}
+
+function cowEpisodes() {
+  const host = document.getElementById("c-cow");
+  legend("lg-lvl", [1, 2, 3, 4].map(l => [`worst ${LV[l]}`, sev(l)]));
+  const c = S.cow;
+  if (c === null) {
+    host.replaceChildren();
+    document.getElementById("cow-title").textContent = "Episodes of the selected cow";
+    const d = document.createElement("div"); d.className = "empty";
+    d.textContent = "Select a cow in the table, in the 'Episodes per cow' chart or in the Cow filter.";
+    host.appendChild(d); return;
+  }
+  const E = D.ep, first = cowFirst[c], cnt = cowCount[c];
+  document.getElementById("cow-title").textContent = `Episodes of cow ${D.cows.id[c]}: ${cnt} episodes, case_id ${first}–${first + cnt - 1}`;
+  const h = 300, [s, w] = svgIn(host, h), m = { l: 40, r: 10, t: 26, b: 36 };
+  if (!cnt) return;
+  let t0 = Infinity, t1 = -Infinity, lmax = 1;
+  for (let i = first; i < first + cnt; i++) { t0 = Math.min(t0, E.t0[i]); t1 = Math.max(t1, E.t0[i] + E.len[i]); lmax = Math.max(lmax, E.len[i]); }
+  if (t1 - t0 < 24) t1 = t0 + 24;
+  const tk = ticks(lmax), top = tk[tk.length - 1];
+  const x = t => m.l + (w - m.l - m.r) * (t - t0) / (t1 - t0), y = v => m.t + (h - m.t - m.b) * (1 - v / top);
+  yAxis(s, m.l, w - m.r, y, tk);
+  txt(s, 4, 10, "hours");
+  el("line", { x1: m.l, x2: w - m.r, y1: y(0), y2: y(0), stroke: cssv("--axis") }, s);
+  const nt = Math.max(2, Math.floor((w - m.l - m.r) / 110));
+  for (let k = 0; k <= nt; k++) { const t = t0 + (t1 - t0) * k / nt; txt(s, x(t), h - m.b + 14, date(t).slice(0, 10), { "text-anchor": k === 0 ? "start" : k === nt ? "end" : "middle" }); }
+  txt(s, (m.l + w - m.r) / 2, h - 4, "episode start", { "text-anchor": "middle" });
+  for (let i = first; i < first + cnt; i++) {
+    const cx = x(E.t0[i]), cy = y(E.len[i]), col = sev(E.ml[i]);
+    const dot = el("circle", { cx, cy, r: 4, fill: col, stroke: cssv("--surface"), "stroke-width": 1 }, s);
+    const hit = el("circle", { cx, cy, r: 9, fill: "transparent" }, s);
+    hover(hit, e => showTip(e, `case_id ${E.case[i]}`, [[`${E.len[i]} h`, "length", col], [date(E.t0[i]), "start"],
+      [LV[E.sl[i]] + " → " + LV[E.ml[i]], "first → worst level"], [String(E.sick[i]), "sick hours"], [String(E.vet[i]), "A1 hours"],
+      [E.er[i] ? "cow's last row" : "recovered (6 Normal h)", "end"]]), dot);
+  }
+}
+
+// ------------------------------------------------------------ filters
+function selectCow(c) {
+  S.cow = c;
+  document.getElementById("f-cow").value = c === null ? "" : D.cows.id[c];
+  history.replaceState(null, "", c === null ? location.pathname : "#cow=" + encodeURIComponent(D.cows.id[c]));
+  render();
+}
+function setup() {
+  const farms = [...new Set(D.cows.farm)].sort((a, b) => a - b);
+  const fs = document.getElementById("f-farm");
+  for (const [v, l] of [["all", "All"], ...farms.map(f => [String(f), `farm ${f}`])]) { const o = new Option(l, v); fs.add(o); }
+  const dl = document.getElementById("cow-list");
+  D.cows.id.forEach(id => { const o = document.createElement("option"); o.value = id; dl.appendChild(o); });
+  fs.addEventListener("change", e => { S.farm = e.target.value; S.cow = null; document.getElementById("f-cow").value = ""; render(); });
+  document.getElementById("f-scheme").addEventListener("change", e => { S.scheme = e.target.value; render(); });
+  document.getElementById("f-split").addEventListener("change", e => { S.split = e.target.value; S.cow = null; document.getElementById("f-cow").value = ""; render(); });
+  document.getElementById("f-cow").addEventListener("change", e => { const i = D.cows.id.indexOf(e.target.value.trim()); selectCow(i < 0 ? null : i); });
+  document.getElementById("t-search").addEventListener("input", () => render());
+  document.getElementById("f-reset").addEventListener("click", () => {
+    Object.assign(S, { farm: "all", scheme: "strat", split: "all", cow: null });
+    history.replaceState(null, "", location.pathname);
+    fs.value = "all"; document.getElementById("f-scheme").value = "strat"; document.getElementById("f-split").value = "all";
+    document.getElementById("f-cow").value = ""; document.getElementById("t-search").value = ""; render();
+  });
+  document.getElementById("sub").textContent = `Built ${D.meta.created} from outputs/episodes · one tuple = ${D.meta.stepHours} hour · ` +
+    `an episode ends after ${D.meta.normalStreak} Normal hours in a row or at the cow's last row`;
+  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 150); });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+  const fromHash = D.cows.id.indexOf(decodeURIComponent((location.hash.match(/cow=([^&]+)/) || [])[1] || ""));
+  if (fromHash >= 0) selectCow(fromHash); else render();
+}
+setup();
+</script>
+</body>
+</html>
