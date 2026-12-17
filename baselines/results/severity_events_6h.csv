@@ -1,0 +1,7 @@
+farms,events,cows with an event,control windows,"recall, Low+","alert rate without an event, Low+","recall, Medium+","alert rate without an event, Medium+","recall, High+","alert rate without an event, High+","recall, Urgent+","alert rate without an event, Urgent+","window, hours either side"
+all farms,336,181,95680,0.75595,0.70631,0.58333,0.50600,0.25893,0.16021,0.07440,0.03857,24
+farm 1,45,28,4255,0.48889,0.69965,0.40000,0.53420,0.13333,0.18378,0.06667,0.04982,24
+farm 2,87,25,953,0.72414,0.71668,0.48276,0.48583,0.13793,0.13746,0.03448,0.03358,24
+farm 3,0,0,1036,,0.70367,,0.52124,,0.14093,,0.03764,24
+farm 4,204,128,89327,0.82843,0.70662,0.66667,0.50470,0.33824,0.15968,0.09314,0.03814,24
+farm 5,0,0,109,,0.65138,,0.50459,,0.05505,,0.00000,24
