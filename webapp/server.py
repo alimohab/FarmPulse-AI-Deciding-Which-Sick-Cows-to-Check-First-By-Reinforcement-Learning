@@ -7,6 +7,7 @@
 Needs only NumPy. Models, simulator code and result tables are read straight from the zips in
 New-outputs/, so the site always shows what the notebooks produced. versions.json describes the
 versions. Version 4 also shows the tables in baselines/results/.
+
 """
 import csv
 import io
@@ -39,7 +40,8 @@ STATIC_FILES.update({f"/img/{p.name}": (f"img/{p.name}", "image/jpeg") for p in 
 
 
 def read_zip(algo, name):
-    with zipfile.ZipFile(OUTPUTS / f"farmpulse_{algo}_outputs.zip") as z:
+    zip_name = VERSION.get("zips", {}).get(algo, f"farmpulse_{algo}_outputs.zip")  # a version may name its zips
+    with zipfile.ZipFile(OUTPUTS / zip_name) as z:
         return z.read(f"outputs_{algo}/{name}")
 
 
@@ -117,6 +119,7 @@ def version_info():
             # relative address between the published copies (docs/, docs/v2/, docs/v4/)
             "path": up + (f"{other['docs']}/" if other["docs"] else ""),
         } for key, other in VERSIONS.items() if key != VERSION_ID],
+
     }
 
 

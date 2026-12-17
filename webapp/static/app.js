@@ -389,7 +389,7 @@ function drawResults(results) {
   })), { ...axis([rule, ...summary.flatMap((r) => [r.min, r.max])]), reference: rule, labelWidth: 190 });
   fillTable($("table-actions"), ["Algorithm", "Actions", "Return", "Gain over rule", "95% interval", "Vet calls", "Checks"],
     [["Priority rule", "-", rule.toFixed(3), "-", "-", Number(ruleRow["Vet calls"]).toFixed(3), Number(ruleRow.Checks).toFixed(2)],
-      ...summary.map((r) => [NAMES[r.algorithm], r.actions, r.ret.toFixed(3), `+${Number(r["gain over rule"]).toFixed(3)}`,
+      ...summary.map((r) => [NAMES[r.algorithm], r.actions, r.ret.toFixed(3), `${Number(r["gain over rule"]) < 0 ? "" : "+"}${Number(r["gain over rule"]).toFixed(3)}`,
         `± ${Number(r["95% CI +-"]).toFixed(3)}`, Number(r["vet calls"]).toFixed(3), Number(r.checks).toFixed(2)])]);
 
   // by starting state
@@ -508,6 +508,7 @@ function showVersion(version) {
   }, `Open ${other.name}`)));
   if (version.age_label) for (const node of document.querySelectorAll(".age-label")) node.textContent = version.age_label;
   if (version.simulator_limit) $("about-simulator").textContent = version.simulator_limit;
+
   $("about-cases").textContent = version.about;
   $("cases").dataset.count = version.cases;
   $("cases").textContent = version.cases.toLocaleString("en-US");

@@ -1,5 +1,6 @@
 """Build docs/ (version 1), docs/v2/ and docs/v4/: copies of the website that need no server, for GitHub Pages.
 
+
     python webapp/build_static.py
 
 Run it again after changing the site or the models, then commit docs/.
