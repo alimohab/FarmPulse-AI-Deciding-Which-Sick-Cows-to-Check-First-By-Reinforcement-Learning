@@ -1,4 +1,6 @@
-"""Build docs/ (version 1), docs/v2/ and docs/v3/: copies of the website that need no server, for GitHub Pages.
+"""Build docs/v3/ and docs/v4/: copies of the website that need no server, for GitHub Pages.
+
+docs/index.html only sends visitors to docs/v4/, the final version.
 
     python webapp/build_static.py
 
@@ -14,6 +16,20 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT_DOCS = HERE.parent / "docs"
 VERSIONS = json.loads((HERE / "versions.json").read_text(encoding="utf-8"))
+
+REDIRECT = """<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>FarmPulse AI</title>
+  <meta http-equiv="refresh" content="0; url={path}/">
+  <link rel="canonical" href="{path}/">
+</head>
+<body>
+  <p><a href="{path}/">FarmPulse AI, final version</a></p>
+</body>
+</html>
+"""
 
 # server.py loads one version when imported, so each version is built in its own process
 if __name__ != "__main__" or "FARMPULSE_VERSION" in os.environ:
@@ -49,6 +65,13 @@ def model_data():
         "step_hours": base.STEP_HOURS,
         "streak": getattr(base, "NORMAL_STREAK", 1) if server.P_NORMAL is not None else 1,
         "P_normal": None if server.P_NORMAL is None else server.P_NORMAL.tolist(),
+        "load": None if server.START_LOADS is None else {
+            "step": base.LOAD_STEP,
+            "max": base.LOAD_MAX,
+            "edges": base.LOAD_EDGES,
+            "start_ages": server.START_AGES,
+            "start_counts": server.START_LOADS,
+        },
     }
 
 
@@ -80,7 +103,11 @@ if __name__ == "__main__":
     else:
         if ROOT_DOCS.exists():
             shutil.rmtree(ROOT_DOCS)
-        for version in VERSIONS:  # v1 first: the others go in folders inside it
+        ROOT_DOCS.mkdir()
+        for version in VERSIONS:  # each version is a site of its own, in its own folder
             subprocess.run([sys.executable, "-B", __file__], env={**os.environ, "FARMPULSE_VERSION": version}, check=True)
+        final = next(reversed(VERSIONS.values()))["docs"]  # the last version in versions.json is the final one
+        (ROOT_DOCS / "index.html").write_text(REDIRECT.format(path=final), encoding="utf-8", newline="\n")
+        (ROOT_DOCS / ".nojekyll").write_text("")
         files = [f for f in ROOT_DOCS.rglob("*") if f.is_file()]
         print(f"docs/: {len(files)} files, {sum(f.stat().st_size for f in files) / 1e6:.1f} MB")

@@ -1,7 +1,9 @@
 "use strict";
 
 const LEVELS = ["Low", "Medium", "High", "Urgent"];
-const NAMES = { rule: "Priority rule", ppo: "PPO", qlearning: "Q-learning", dqn: "Double DQN" };
+const NAMES = { rule: "Priority rule", ppo: "PPO", qlearning: "Q-learning", dqn: "Double DQN",
+  always24: "Always check in 24 h", alwaysvet: "Always call the vet", random: "Random choice", sb3: "SB3 DQN (not Double)", best: "Best possible",
+  real: "Real cows", simulator: "Version 4 simulator", forgetful: "Same simulator without the illness load" };
 const ALGOS = ["ppo", "qlearning", "dqn"];
 const state = { level: 3, age: 42, seed: 1, tab: "try" };
 const $ = (id) => document.getElementById(id);
@@ -187,7 +189,7 @@ async function updateSimulation() {
       const steps = p.example.steps.map((s, i) => {
         const short = s.vet ? "call vet" : s.action.replace("check again in ", "check in ");
         const box = el("span", { class: s.vet ? "step vet" : "step", style: `--i: ${Math.min(i, 20)}` }, `${s.hour} h · ${s.level} · ${short}`);
-        tip(box, `Then: ${s.next_level}\nReward: ${s.reward}`);
+        tip(box, `Then: ${s.next_level}\nReward: ${s.reward}${s.load === undefined ? "" : `\nIllness load: ${s.load} of 48`}`);
         return box;
       });
       const end = el("span", { class: "step end", style: `--i: ${Math.min(p.example.steps.length, 21)}` }, p.example.recovered ? `Normal after ${p.example.days} days` : "Still sick after 14 days");
@@ -252,7 +254,8 @@ function dotPlot(container, rows, { min, max, ticks, reference, labelWidth = 150
   container.replaceChildren(root);
 }
 
-function lineChart(container, xs, series, { min, max, ticks }) {
+// Series: {key, values, dashed}. On a narrow screen the labels under the axis keep only the number.
+function lineChart(container, xs, series, { min, max, ticks }, label = (x) => `vet effect ${x}`, short = String) {
   const width = chartWidth(), height = 280, left = 50, right = 20, bottom = 36, top = 10;
   const x = (i) => left + 40 + (i / (xs.length - 1)) * (width - left - right - 40);
   const y = (v) => top + (1 - (v - min) / (max - min)) * (height - top - bottom);
@@ -261,12 +264,14 @@ function lineChart(container, xs, series, { min, max, ticks }) {
     root.append(svg("line", { x1: left, x2: width - right, y1: y(t), y2: y(t), stroke: "var(--grid)" }),
       svg("text", { x: left - 8, y: y(t) + 4, "text-anchor": "end" }, t.toFixed(2)));
   }
-  xs.forEach((value, i) => root.append(svg("text", { x: x(i), y: height - 12, "text-anchor": "middle" }, `vet effect ${value}`)));
+  const last = xs.length - 1;
+  xs.forEach((value, i) => root.append(svg("text", { x: i === last ? width : x(i), y: height - 12, "text-anchor": i === last ? "end" : "middle" }, (width < xs.length * 100 + 100 ? short : label)(value))));
   for (const s of series) {
-    root.append(svg("polyline", { class: "draw", style: "--i: 0", pathLength: 1, points: s.values.map((v, i) => `${x(i)},${y(v)}`).join(" "), fill: "none", stroke: `var(--${s.key})`, "stroke-width": 2 }));
+    const look = s.dashed ? { "stroke-dasharray": "6 4" } : { class: "draw", style: "--i: 0", pathLength: 1 };
+    root.append(svg("polyline", { ...look, points: s.values.map((v, i) => `${x(i)},${y(v)}`).join(" "), fill: "none", stroke: `var(--${s.key})`, "stroke-width": 2 }));
     s.values.forEach((v, i) => {
       const hit = svg("circle", { cx: x(i), cy: y(v), r: 10, fill: "transparent" });
-      tip(hit, `${NAMES[s.key]}\nvet effect ${xs[i]}: ${v.toFixed(3)}`);
+      tip(hit, `${NAMES[s.key]}\n${label(xs[i])}: ${v.toFixed(3)}`);
       root.append(svg("circle", { class: "mark", style: `--i: ${i * 8}`, cx: x(i), cy: y(v), r: 4, fill: `var(--${s.key})`, stroke: "var(--surface)", "stroke-width": 1.5 }), hit);
     });
   }
@@ -275,7 +280,102 @@ function lineChart(container, xs, series, { min, max, ticks }) {
 
 /* ---------- Results ---------- */
 
+const POLICY_KEYS = {
+  "Random choice": "random", "Always call the vet": "alwaysvet", "Always check in 24 h": "always24", "Priority rule": "rule",
+  PPO: "ppo", "Q-learning": "qlearning", "Double DQN": "dqn", "SB3 DQN (not Double)": "sb3", "Best possible (value iteration)": "best",
+};
+const signed = (value, digits = 3) => `${value < 0 ? "−" : "+"}${Math.abs(value).toFixed(digits)}`;
+const percent = (value) => `${Math.round(value * 100)}%`;
+
+// Version 4 only: baselines/results/, made by baselines/run_baselines.py and robustness.py.
+function drawBaselines(data) {
+  const policies = data.results_10seeds.map((r) => ({
+    key: POLICY_KEYS[r.Policy], exact: Number(r["Exact return"]), share: Number(r["Share of possible gain"]),
+    ret: Number(r.Return), std: Number(r["Return std"]), vets: Number(r["Vet calls"]), checks: Number(r.Checks), days: Number(r["Days to Normal"]),
+  })).sort((a, b) => b.exact - a.exact);
+  const by = Object.fromEntries(policies.map((p) => [p.key, p]));
+
+  $("key-points").replaceChildren(...[
+    "All three agents beat the priority rule, also on cows they never saw.",
+    `No agent clearly beats the simplest alternative, checking every cow again in 24 hours. That alone gets ${percent(by.always24.share)} of the possible gain.`,
+    `PPO has the best return of the three, ${percent(by.ppo.share)} of the possible gain, but calls the vet ${by.ppo.vets.toFixed(2)} times per case against ${by.rule.vets.toFixed(2)} for the rule.`,
+    "The result depends on how much a vet visit really helps, which farm records cannot show. A vet should judge that first.",
+  ].map((text) => el("li", {}, text)));
+
+  dotPlot($("chart-policies"), policies.map((p) => ({
+    label: NAMES[p.key], points: [{ key: p.key, value: p.exact, tip: `${NAMES[p.key]}\nexact return ${p.exact.toFixed(3)}\nvet calls ${p.vets.toFixed(3)}` }],
+  })), { ...axis(policies.map((p) => p.exact)), reference: by.rule.exact, labelWidth: 170 });
+  fillTable($("table-policies"), ["Policy", "Exact return", "Share of possible gain", "Return, 10 seeds", "Vet calls", "Checks", "Days to normal"],
+    policies.map((p) => [NAMES[p.key], p.exact.toFixed(3), p.share < 0 ? "worse than the rule" : percent(p.share),
+      `${p.ret.toFixed(3)} ± ${p.std.toFixed(3)}`, p.vets.toFixed(3), p.checks.toFixed(2), p.days.toFixed(2)]));
+  $("sb3-note").textContent = `Check of our code: Stable Baselines3's DQN, with the same network size and settings, reaches ${by.sb3.exact.toFixed(3)} against ${by.dqn.exact.toFixed(3)} for our Double DQN. SB3's DQN is not a Double DQN, so this does not compare the two methods.`;
+
+  const beats = (key, bar) => data.training_seeds.filter((r) => r.algorithm === key && Number(r["exact return"]) > by[bar].exact).length;
+  const tally = (bar) => ALGOS.map((key) => `${NAMES[key]} ${beats(key, bar)}`).join(", ");
+  $("seeds-note").textContent = `With the exact return there is no luck in the cases. Out of 10 training runs each, with 4 actions, this many beat the priority rule: ${tally("rule")}. This many beat always checking in 24 h: ${tally("always24")}.`;
+
+  // held-out simulator
+  const gains = data.heldout_gain.map((r) => ({ key: POLICY_KEYS[r.Policy], row: r }));
+  const gainChart = (id, title, low, high, reference) => {
+    const rows = gains.filter((g) => g.key !== reference && g.key !== "rule").map(({ key, row }) => {
+      const [value, lo, hi] = [row[title], row[low], row[high]].map(Number);
+      return { label: NAMES[key], points: [{ key, value, lo, hi, tip: `${NAMES[key]}\n${signed(value)}\n95% interval ${signed(lo)} to ${signed(hi)}` }] };
+    });
+    dotPlot($(id), rows, { ...axis([0, ...rows.flatMap((r) => [r.points[0].lo, r.points[0].hi])]), reference: 0, labelWidth: 170 });
+  };
+  gainChart("chart-gain-rule", "Gain over rule", "over rule, low", "over rule, high", "rule");
+  gainChart("chart-gain-24", "Gain over 24 h check", "over 24 h check, low", "over 24 h check, high", "always24");
+  const interval = (row, title, low, high) => `${signed(Number(row[title]))} (${signed(Number(row[low]))} to ${signed(Number(row[high]))})`;
+  fillTable($("table-gain"), ["Policy", "Gain over the rule (95% interval)", "Gain over always 24 h (95% interval)", "Vet calls", "Urgent hours without a vet, per 100 cases"],
+    gains.map(({ key, row }) => [NAMES[key],
+      key === "rule" ? "-" : interval(row, "Gain over rule", "over rule, low", "over rule, high"),
+      key === "always24" ? "-" : interval(row, "Gain over 24 h check", "over 24 h check, low", "over 24 h check, high"),
+      Number(row["Vet calls"]).toFixed(3), Number(row["Urgent hours without a vet, per 100 cases"]).toFixed(1)]));
+
+  // other vet effects
+  const effects = data.vet_effect.map((r) => String(Number(r["vet effect per 6 h"])));
+  const series = Object.keys(data.vet_effect[0]).slice(1).map((name) => ({
+    key: POLICY_KEYS[name], dashed: ["rule", "always24"].includes(POLICY_KEYS[name]), values: data.vet_effect.map((r) => Number(r[name])),
+  }));
+  legend("legend-effect", series.map((s) => s.key));
+  lineChart($("chart-effect"), effects, series, axis(series.flatMap((s) => s.values)));
+  fillTable($("table-effect"), ["Vet effect", ...series.map((s) => NAMES[s.key])],
+    effects.map((effect, i) => {
+      const best = Math.max(...series.map((s) => s.values[i]));
+      return [effect, ...series.map((s) => (s.values[i] === best ? el("td", {}, el("strong", {}, best.toFixed(3))) : s.values[i].toFixed(3)))];
+    }));
+
+  // learned policies and the best possible one
+  const shade = (text) => (text.startsWith("vet") ? "vet" : `h${parseInt(text, 10)}`);
+  const names = ["Priority rule", "PPO", "Q-learning", "Double DQN", "Best possible (value iteration)"];
+  fillTable($("table-best"), ["State", ...names.map((name) => NAMES[POLICY_KEYS[name]]), "Share of test cases"], data.best_policy.map((row) => [
+    row.State,
+    ...names.map((name) => {
+      const choices = row[name].split(" / ");
+      const same = choices.every((choice) => choice === choices[0]);
+      return el("td", same ? { class: shade(choices[0]) } : {}, same ? choices[0] : row[name]);
+    }),
+    Number(row["Share of test cases"]) < 0.001 ? "under 0.1%" : `${(Number(row["Share of test cases"]) * 100).toFixed(1)}%`,
+  ]));
+
+  fillTable($("table-caution"), ["High cow, case under 24 h", "Return", "Gain over rule", "Vet calls", "Urgent hours without a vet, per 100 cases"],
+    data.caution.map((r) => [r["High cow, case under 24 h"], Number(r.Return).toFixed(3), signed(Number(r["Gain over rule"])),
+      Number(r["Vet calls"]).toFixed(3), Number(r["Urgent hours without a vet, per 100 cases"]).toFixed(1)]));
+
+  // simulator against real cows
+  const kinds = [["real", "real"], ["simulator", "simulator"], ["forgetful", "without memory"]];
+  const high = data.forecast_check.filter((r) => r.state === "High, 24-72h");
+  const forecast = kinds.map(([key, column]) => ({ key, dashed: key === "forgetful", values: high.map((r) => Number(r[`High or Urgent, ${column}`])) }));
+  legend("legend-forecast", forecast.map((s) => s.key));
+  lineChart($("chart-forecast"), high.map((r) => r["hours later"]), forecast, axis([0, ...forecast.flatMap((s) => s.values)]), (h) => `${h} hours later`, (h) => `${h} h`);
+  fillTable($("table-forecast"), ["State", "Hours later", ...["Still sick", "High or Urgent"].flatMap((what) => [`${what}: real`, "version 4", "without load"]), "Test hours", "Test cows"],
+    data.forecast_check.map((r) => [r.state, r["hours later"],
+      ...["still sick", "High or Urgent"].flatMap((what) => kinds.map(([, column]) => percent(Number(r[`${what}, ${column}`])))), r["test hours"], r["test cows"]]));
+}
+
 function drawResults(results) {
+  for (const node of document.querySelectorAll('[data-needs="baselines"]')) node.hidden = !results.baselines;
+  if (results.baselines) drawBaselines(results.baselines);
   const summary = results.actions.summary.map((r) => ({
     ...r, actions: Number(r.actions), ret: Number(r.return), min: Number(r.min), max: Number(r.max),
   }));
@@ -400,16 +500,14 @@ for (const button of document.querySelectorAll("[data-go]")) {
 }
 addEventListener("resize", moveTabLine);
 
-// Which version this site is, and where the other one is, if it links to one.
+// Which version this site is, and where the others are.
 function showVersion(version) {
   $("version-name").textContent = `${version.name}: ${version.rule}`;
-  if (version.other_name) {
-    const link = $("version-other");
-    link.textContent = `Open ${version.other_name}`;
-    link.href = window.LocalApi ? version.other_path : `${location.protocol}//${location.hostname}:${version.other_port}/`;
-    link.title = version.other_rule;
-    link.hidden = false;
-  }
+  $("version-others").replaceChildren(...version.others.map((other) => el("a", {
+    href: window.LocalApi ? other.path : `${location.protocol}//${location.hostname}:${other.port}/`, title: other.rule,
+  }, `Open ${other.name}`)));
+  if (version.age_label) for (const node of document.querySelectorAll(".age-label")) node.textContent = version.age_label;
+  if (version.simulator_limit) $("about-simulator").textContent = version.simulator_limit;
   $("about-cases").textContent = version.about;
   $("cases").dataset.count = version.cases;
   $("cases").textContent = version.cases.toLocaleString("en-US");
