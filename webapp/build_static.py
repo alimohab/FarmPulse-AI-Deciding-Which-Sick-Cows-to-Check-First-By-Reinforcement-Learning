@@ -1,4 +1,5 @@
-"""Build docs/ (version 1), docs/v2/ and docs/v3/: copies of the website that need no server, for GitHub Pages.
+"""Build docs/ (version 1), docs/v2/ and docs/v4/: copies of the website that need no server, for GitHub Pages.
+
 
     python webapp/build_static.py
 
@@ -49,6 +50,13 @@ def model_data():
         "step_hours": base.STEP_HOURS,
         "streak": getattr(base, "NORMAL_STREAK", 1) if server.P_NORMAL is not None else 1,
         "P_normal": None if server.P_NORMAL is None else server.P_NORMAL.tolist(),
+        "load": None if server.START_LOADS is None else {
+            "step": base.LOAD_STEP,
+            "max": base.LOAD_MAX,
+            "edges": base.LOAD_EDGES,
+            "start_ages": server.START_AGES,
+            "start_counts": server.START_LOADS,
+        },
     }
 
 

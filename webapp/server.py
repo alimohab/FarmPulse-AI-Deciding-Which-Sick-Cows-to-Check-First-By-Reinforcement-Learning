@@ -2,11 +2,12 @@
 
     python webapp/server.py            version 1, then open http://127.0.0.1:8000
     python webapp/server.py v2         version 2, then open http://127.0.0.1:8001
-    python webapp/server.py v3         version 3, then open http://127.0.0.1:8002
+    python webapp/server.py v4         version 4 (final), then open http://127.0.0.1:8002
 
 Needs only NumPy. Models, simulator code and result tables are read straight from the zips in
 New-outputs/, so the site always shows what the notebooks produced. versions.json describes the
-versions of the project.
+versions. Version 4 also shows the tables in baselines/results/.
+
 """
 import csv
 import io
@@ -60,10 +61,28 @@ def load_all():
         models[algo] = (core.load_dqn if algo == "dqn" else core.load_model)(blob)
     sim_data = np.load(io.BytesIO(read_zip("ppo", "models/farmpulse_simulator.npz")))
     p_normal = np.asarray(sim_data["P_normal"]) if "P_normal" in sim_data.files else None
-    return cores, models, np.asarray(sim_data["P"]), float(sim_data["vet_effect"]), p_normal
+    start_loads = count_start_loads(sim_data["train_starts"]) if hasattr(cores["ppo"], "LOAD_MAX") else None
+    return cores, models, np.asarray(sim_data["P"]), float(sim_data["vet_effect"]), p_normal, start_loads
 
 
-CORES, MODELS, P, VET_EFFECT, P_NORMAL = load_all()
+# Version 4's simulator also needs the cow's illness load, which the visitor can't know. It is drawn from
+# the real cows at the same level and about the same case age: one row of load counts per age group.
+START_AGES = [6, 12, 24, 48, 72]
+
+
+def count_start_loads(starts):
+    level, age, load = np.asarray(starts).T
+    group = np.digitize(age, START_AGES)
+    return [[np.bincount(load[(level == v) & (group == g)].astype(int)).tolist() for g in range(len(START_AGES) + 1)]
+            for v in range(5)]
+
+
+def draw_load(level, age, rng):
+    counts = np.cumsum(START_LOADS[level][int(np.digitize(age, START_AGES))])
+    return int(np.searchsorted(counts, rng.random() * counts[-1], side="right"))
+
+
+CORES, MODELS, P, VET_EFFECT, P_NORMAL, START_LOADS = load_all()
 BASE = CORES["ppo"]  # simulator, priority rule and state names are the same in all three
 
 
@@ -79,6 +98,8 @@ def policy_for(name):
 
 
 POLICIES = {name: policy_for(name) for name in ["rule", *ALGOS]}
+if "baselines" in VERSION:  # the strongest simple baseline, shown next to the agents
+    POLICIES = {"rule": POLICIES["rule"], "always24": lambda level, age: BASE.CHECK_24, **POLICIES}
 
 
 def new_simulator():
@@ -86,17 +107,19 @@ def new_simulator():
 
 
 def version_info():
-    info = {key: VERSION[key] for key in ("name", "rule", "cases", "about")}
-    if "other" not in VERSION:  # a site on its own, with no link to another version
-        return info
-    other = VERSIONS[VERSION["other"]]
+    up = "../" if VERSION["docs"] else ""
     return {
-        **info,
-        "other_name": other["name"],
-        "other_rule": other["rule"],
-        "other_port": other["port"],
-        # relative address between the two published copies (docs/ and docs/v2/)
-        "other_path": "../" if VERSION["docs"] else f"{other['docs']}/",
+        **{key: VERSION[key] for key in ("name", "rule", "cases", "about")},
+        # only where a version differs from the text in index.html
+        **{key: VERSION[key] for key in ("age_label", "simulator_limit") if key in VERSION},
+        "others": [{
+            "name": other["name"],
+            "rule": other["rule"],
+            "port": other["port"],
+            # relative address between the published copies (docs/, docs/v2/, docs/v4/)
+            "path": up + (f"{other['docs']}/" if other["docs"] else ""),
+        } for key, other in VERSIONS.items() if key != VERSION_ID],
+
     }
 
 
@@ -185,10 +208,11 @@ def score_cow(payload):
 def play(sim, policy, level, age, rng):
     """One simulated case from a start state until Normal or 14 days."""
     elapsed, total, discount, vets, steps = 0, 0.0, 1.0, 0, []
+    load = [] if START_LOADS is None else [draw_load(level, age, rng)]  # versions 1 and 2 have no illness load
     while level > BASE.NORMAL and elapsed < BASE.HORIZON:
         action = BASE.VET if level == BASE.URGENT else policy(level, age)
-        before = (level, elapsed)
-        level, age, elapsed, reward, d = sim.step(level, age, elapsed, action, rng)
+        before = (level, elapsed, load)
+        level, age, *load, elapsed, reward, d = sim.step(level, age, *load, elapsed, action, rng)
         steps.append({
             "hour": before[1] * BASE.STEP_HOURS,
             "level": BASE.LEVELS[before[0]],
@@ -196,6 +220,7 @@ def play(sim, policy, level, age, rng):
             "vet": action == BASE.VET,
             "next_level": BASE.LEVELS[level],
             "reward": round(float(reward), 3),
+            **({"load": before[2][0]} if load else {}),
         })
         total += discount * reward
         discount *= d
@@ -229,6 +254,10 @@ def simulate(level, age, seed, runs=2000):
     return {"runs": runs, "vet_effect": VET_EFFECT, "policies": out}
 
 
+# made by baselines/run_baselines.py and baselines/robustness.py
+BASELINES = ["results_10seeds", "best_policy", "heldout_gain", "vet_effect", "caution", "forecast_check", "training_seeds"]
+
+
 def table(text):
     return list(csv.DictReader(io.StringIO(text)))
 
@@ -244,6 +273,9 @@ def results():
         "summary": table((DATA / "actions_summary.csv").read_text(encoding="utf-8")),
         "policies": table((DATA / "actions_policies.csv").read_text(encoding="utf-8")),
     }
+    if "baselines" in VERSION:
+        out["baselines"] = {path.stem: table(path.read_text(encoding="utf-8"))
+                            for path in (HERE.parent / VERSION["baselines"] / f"{name}.csv" for name in BASELINES)}
     return out
 
 
