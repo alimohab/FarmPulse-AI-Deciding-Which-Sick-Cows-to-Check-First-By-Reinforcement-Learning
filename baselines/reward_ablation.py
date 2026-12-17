@@ -1,6 +1,6 @@
 """Ablation on the reward weights (version 4): the vet cost and the check costs are scaled and every agent is retrained.
 
-    python reward_ablation.py              -> results/reward_ablation*.csv     (about 30 minutes on 8 cores)
+    python reward_ablation.py              -> results/reward_ablation*.csv     (about 2 hours on 8 threads)
     python reward_ablation.py --quick      a smoke test: 1 seed, 20,000 decisions, results/ not touched
 
 The costs of version 4 are vet 0.3 and checks in 6 / 12 / 24 h of 0.06 / 0.03 / 0. Each is scaled by 0.5, 1 or 2
