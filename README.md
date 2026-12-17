@@ -249,6 +249,55 @@ The vet effect is an assumption, so here the trained policies are scored with ot
 
 The agents mostly check newly High cows after 24 hours; the rule does so after 6. Checking them every 6 hours instead, and otherwise following the agents' most common policy, lowers the gain over the rule only from 0.040 to 0.035. Being more careful here costs little.
 
+### If the costs are different (reward-weight ablation)
+
+The action costs (vet 0.3, checks in 6 and 12 h 0.06 and 0.03) are also a choice. `baselines/reward_ablation.py` scales the vet cost and the check costs by 0.5, 1 or 2 (the 24 h check stays free) and retrains PPO, Q-learning and Double DQN on seeds 0 to 2 in each of the 9 settings, with the notebooks' own code. At the original costs the retrained agents are exactly the saved ones. Each policy is scored by the exact return under the costs it was trained with; returns of different settings can't be compared, but the share of the possible gain can (0% = priority rule, 100% = best possible for those costs). Mean of 3 seeds; the full table is `baselines/results/reward_ablation.csv`.
+
+| Vet cost × | Checks × | Always 24 h | PPO | Q-learning | Double DQN | PPO vet calls per case |
+|---|---|---|---|---|---|---|
+| 0.5 | 0.5 | 31% | **74%** | 40% | 63% | 0.149 |
+| 0.5 | 1 | 49% | 63% | 60% | **80%** | 0.380 |
+| 0.5 | 2 | 67% | 86% | 86% | **87%** | 0.231 |
+| 1 | 0.5 | 51% | **67%** | 31% | 64% | 0.111 |
+| 1 | 1 | 68% | **84%** | 62% | 72% | 0.113 |
+| 1 | 2 | 81% | **90%** | 78% | **90%** | 0.120 |
+| 2 | 0.5 | **89%** | 75% | 33% | 73% | 0.039 |
+| 2 | 1 | 94% | **94%** | 68% | 74% | 0.065 |
+| 2 | 2 | 97% | **98%** | 76% | 90% | 0.063 |
+
+- **Every agent beats the priority rule in all 9 settings.** The lowest share is 31%.
+- **The vet cost decides whether the agents beat "always check in 24 h".** At half the vet cost all three agents beat it, because a vet call is then worth it in about 2 to 5 of the 9 non-Urgent states, against 1 or 2 at the original cost. At double the vet cost the agents call the vet in at most 1 non-Urgent state and behave much like "always 24 h", which gets 89 to 97% of the possible gain: PPO matches it (94% and 98% against 94% and 97%) except with cheap checks (75% against 89%), and Q-learning and Double DQN fall below it.
+- **The check costs mostly change how good the rule looks.** The rule checks the most, so cheaper checks bring it closer to the best policy and dearer ones push it away. The agents use 6 and 12 h checks more when checks are cheap.
+- **One setting is unstable:** PPO at half the vet cost and the original check costs differs between seeds (spread 0.018) and calls the vet 0.38 times per case.
+
+Like the vet effect, the costs should be set with a vet before the model is used: the case for an agent over "always 24 h" rests on a vet call costing no more than assumed.
+
+### Does the severity score find the recorded health events?
+
+`baselines/severity_detection.py` reads the hourly snapshots (`records.csv`, about 570 MB, built by `Episodes_perperaion/prepare_episodes.py`) in chunks and scores S against the recorded health events (`record`: lameness, mastitis, LPS, acidosis or other disease recorded in the last 24 hours). S takes only a few values, so counting events per value gives the exact precision-recall curve without loading the file. AUPRC is average precision, as scikit-learn computes it; a score with no information gets the share of snapshots with a record. An *event* is a run of snapshots with a record; it is *found* at a level if S reaches that level within 24 hours of its start, compared with the same window at control times far from any record.
+
+The hourly `records.csv` is not in the repository and could not be rebuilt for this run (the INRAE server was down), so the script was run on the data the repository has: the hourly `decision.csv` of `data/episodes_v3.zip` (farms 4 and 5, the farms the agents learn from; it has the level, not S, so `--score level`), and the 6-hour `records.csv` in `farmpulse_episodes.zip` (all farms, S). On both, the chunked numbers equal scikit-learn's.
+
+| Data | Snapshots | With a record | AUPRC | AUPRC with no information | ROC AUC |
+|---|---|---|---|---|---|
+| Hourly, farms 4 and 5 (records only on farm 4), level | 2,150,150 | 9,593 | 0.0061 | 0.0045 | 0.556 |
+| 6-hourly, all farms, S | 386,332 | 3,501 | 0.0105 | 0.0091 | 0.529 |
+
+| Hourly, farms 4 and 5 | Low+ | Medium+ | High+ | Urgent+ |
+|---|---|---|---|---|
+| Recall of snapshots with a record | 29% | 21% | 9.4% | 0.8% |
+| Share of all snapshots alerted | 19% | 11% | 2.7% | 0.5% |
+| Events found within 24 h (207 events, 128 cows) | 96% | 85% | 52% | 20% |
+| Control windows with an alert | 91% | 77% | 35% | 11% |
+
+**S is only slightly better than chance at finding recorded health events.** Its AUPRC is only 1.15 to 1.35 times the no-information value, and High or Urgent alerts find 52% of events within a day against 35% of quiet days. This fits the README's warning that the levels are a behavioural alert, not a diagnosis. It also means the agents' Urgent and High states are not a reliable sign of disease. On the 6-hour data the picture is the same (all farms: 76% of events against 71% of control windows at Low+).
+
+To run it on the full hourly file once it is built:
+
+```powershell
+python baselines/severity_detection.py Episodes_perperaion/outputs/episodes/records.csv
+```
+
 ---
 ## 7. Repository layout
 
