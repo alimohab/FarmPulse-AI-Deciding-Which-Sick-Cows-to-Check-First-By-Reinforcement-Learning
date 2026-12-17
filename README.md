@@ -10,6 +10,8 @@ FarmPulse watches each cow's behaviour, gives her a priority level and suggests,
 | `farmpulse-qlearning` | Tabular Q-learning, 200,000 decisions per seed (with SARSA as an on-policy check) | call the vet, or check in 6, 12 or 24 hours |
 | `farmpulse-dqn` | Double DQN, 60,000 decisions per seed | call the vet, or check in 6, 12 or 24 hours |
 
+> **[Version 4](#version-4-final) is the final version.** On cows never seen in training, all three learners beat the priority rule. None of them clearly beats the simplest alternative, checking every cow again in 24 hours. Sections 1 to 5 describe the common setup, with version 1's numbers; section 6 and version 2 are kept for comparison.
+
 All three share the same data, split, simulator, reward and evaluation, and are written in NumPy.
 
 ---
@@ -25,7 +27,7 @@ On a fattening farm, staff can't examine every cow every day. Sensors show when 
 | **INRAE dairy cow behaviour** ([doi 10.15454/52J8YS](https://doi.org/10.15454/52J8YS)) | Hourly eating, walking and lying time, with recorded health events | Farm 4, a commercial farm whose staff recorded health events |
 | **MmCows** (Purdue, NeurIPS 2024; [Hugging Face](https://huggingface.co/datasets/neis-lab/mmcows), [GitHub](https://github.com/neis-lab/mmcows)) | Positions, lying sensor, labelled behaviour (including drinking) and farm records for a few cows | Farm 5 |
 
-The raw data is turned into cases once, by `Episodes_perperaion/prepare_episodes.py`: one snapshot **every hour**, each scoring the last 24 hours. All three notebooks read its output. The full output is too large for GitHub, so `data/` holds the part the training notebooks read: `episodes_v1.zip` (11 MB) and `episodes_v2.zip` (13 MB). They keep only the columns of `decision.csv` that the notebooks load, with the same values. `farmpulse_episodes.zip` at the top level is the older 6-hour version.
+The raw data is turned into cases once, by `Episodes_perperaion/prepare_episodes.py`: one snapshot **every hour**, each scoring the last 24 hours. All three notebooks read its output. The full output is too large for GitHub, so `data/` holds the part the training notebooks read: `episodes_v1.zip` (11 MB), `episodes_v2.zip` (13 MB) and `episodes_v3.zip` (12 MB). They keep only the columns of `decision.csv` that the notebooks load, with the same values. `farmpulse_episodes.zip` at the top level is the older 6-hour version.
 
 An **episode** is one cow's sick case, from the time she gets sick until she is Normal again.
 
@@ -59,7 +61,7 @@ where A is the set of measures the cow has (INRAE has no drinking data).
 |---|---|
 | **State** | Priority level (Low, Medium, High, Urgent) × case age (< 24 h, 24–72 h, > 72 h) = 12 sick states, plus Normal |
 | **Actions** | All three: call the vet, or check in 6, 12 or 24 h. Urgent cows always get the vet. (The proposal lists vet, 6 h, 24 h and keep watching.) |
-| **Transition** | Each 1-hour step follows the natural course counted from untreated training cows (283,939 real steps), P(s′ \| level, age). During the vet's 24 h window, a cow also gets one level better with probability 0.3 per 6 hours (0.05 per hourly step). This **vet effect is an assumption**, confirmed by the mentor. |
+| **Transition** | (Version 4 adds an illness load, see [below](#version-4-final).) Each 1-hour step follows the natural course counted from untreated training cows (283,939 real steps), P(s′ \| level, age). During the vet's 24 h window, a cow also gets one level better with probability 0.3 per 6 hours (0.05 per hourly step). This **vet effect is an assumption**, confirmed by the mentor. |
 | **Reward** | −action cost + Σ γʲ [sign of the change in level + welfare cost of the level] |
 | Action cost | vet 0.3 · check in 6 h 0.06 · in 12 h 0.03 · in 24 h 0 |
 | Welfare cost per 6 h | Low 0 · Medium −0.15 · High −0.5 · Urgent −1.0 |
@@ -157,6 +159,96 @@ With only 2 actions the gain is about 0.004.
 
 **Limitation.** For High cows sick more than 72 hours, 13% of hourly steps get better in version 2's simulator against 30% in real validation cows.
 
+## Version 4 (final)
+
+Version 4 fixes the biggest weakness of versions 1 and 2: their simulator forgot how long a cow had been sick. It is trained on the version 3 episodes (`data/episodes_v3.zip`). There are no version 3 notebooks or models: that number belongs to the data only.
+
+**The problem.** In the real data, a cow that has just become High often improves within the hour, while one that has been High for half a day rarely does. The old simulator gave both the same chances, so long illnesses ended much too soon. The notebooks' check compared only one hour ahead and didn't show it.
+
+**The fix.** Each simulated cow now has an *illness load* from 0 to 48. Every hour it changes by −3 (Normal), −1 (Low), +1 (Medium) or +2 (High, Urgent), and the chances of getting better or worse depend on it. The weights were chosen on the validation cows. On the test cows, High and sick for 24 to 72 hours:
+
+| Still High or Urgent 24 hours later | Share of cows |
+|---|---|
+| Real cows | 31% |
+| Version 4 simulator | 19% |
+| Same simulator without the load | 3% |
+
+Over all states, 6 to 24 hours ahead, the average error in the share of cows still sick falls from 13 to 7 percentage points. Everything else (states, actions, reward, vet effect, training) is as in version 2. The agents still see only the level and the case age. In `data/episodes_v3.zip`, the `age` column restarts at every Normal hour, so the notebooks count case age from the start of the case, as in version 2.
+
+### Results
+
+Ten evaluation seeds (100 to 109) of 2,000 test cases, the same seeds for every policy. Urgent cows always get the vet. Agents are the mean of 3 training seeds. The exact return is computed from the simulator's known transitions, with no sampling, so use it to compare close policies. The last column runs from the priority rule (0%) to the best possible policy (100%).
+
+| Policy | Return, 10 seeds | Vet calls per case | Checks per case | Exact return | Share of the possible gain |
+|---|---|---|---|---|---|
+| Random choice | 0.634 ± 0.022 | 0.400 ± 0.016 | 1.03 | 0.641 | worse than the rule |
+| Always call the vet | 0.520 ± 0.017 | 1.156 ± 0.012 | 0.00 | 0.521 | worse than the rule |
+| Always check in 24 h | 0.719 ± 0.023 | 0.038 ± 0.005 | 1.16 | 0.733 | 68% |
+| Priority rule | 0.691 ± 0.021 | 0.053 ± 0.005 | 1.48 | 0.701 | 0% |
+| PPO | 0.726 ± 0.018 | 0.119 ± 0.008 | 1.06 | 0.741 | 84% |
+| Q-learning | 0.718 ± 0.021 | 0.075 ± 0.008 | 1.24 | 0.730 | 62% |
+| Double DQN | 0.723 ± 0.020 | 0.072 ± 0.008 | 1.19 | 0.735 | 72% |
+| SB3 DQN (not Double) | 0.725 ± 0.020 | 0.074 ± 0.008 | 1.15 | 0.736 | 75% |
+| **Best possible (value iteration)** | 0.731 ± 0.025 | 0.114 ± 0.009 | 1.07 | 0.748 | 100% |
+
+- **All three agents beat the priority rule.** PPO has the best return, but it calls the vet about twice as often as the rule. Double DQN calls about 1.4 times as often.
+- **"Always check in 24 h" is a strong baseline.** It gets 68% of the possible gain with the fewest vet calls, and beats the average Q-learning agent. Most of the gain over the rule comes from checking less often.
+- **The training seed matters for Q-learning.** With 10 training seeds each (`baselines/results/training_seeds.csv`), all 30 agents beat the priority rule on the exact return. "Always check in 24 h" is beaten by PPO in 10 of 10, Double DQN in 8 and Q-learning in only 2.
+- **The best possible policy** comes from value iteration. It also sees the illness load and the exact case age, which the agents don't, so part of the remaining gap is information they lack.
+- **Stable Baselines3 check:** with the same network size and settings, SB3's DQN reaches an exact return of 0.736 against 0.735 for our NumPy Double DQN. **SB3's DQN is not a Double DQN:** its target takes the maximum of the target network, while ours picks the action with the online network. This checks our code; it does not compare the two methods.
+
+### What the agents learned
+
+One choice where the 3 seeds agree, otherwise one per seed. Urgent cows always get the vet. For the best possible policy, the share of test cases in which it makes each choice.
+
+| State | Priority rule | PPO | Q-learning | Double DQN | Best possible |
+|---|---|---|---|---|---|
+| Low, <24h | 24 h | 24 h | 24 h | 24 h | 24 h 100% |
+| Low, 24-72h | 24 h | 24 h | 24 h / 24 h / 12 h | 24 h | 24 h 96%, vet 4% |
+| Low, >72h | 24 h | 24 h | 24 h / 24 h / 12 h | 24 h | 24 h 77%, vet 21%, 12 h 1% |
+| Medium, <24h | 12 h | 24 h | 24 h | 24 h | 24 h 100% |
+| Medium, 24-72h | 12 h | 24 h | 12 h / 24 h / 12 h | 24 h / 24 h / 12 h | 24 h 91%, vet 9% |
+| Medium, >72h | 12 h | 24 h | 24 h / 24 h / 12 h | 24 h | 24 h 65%, vet 32%, 12 h 3% |
+| High, <24h | 6 h | 24 h | 12 h / 24 h / 6 h | 24 h | 24 h 94%, vet 6% |
+| High, 24-72h | 6 h | vet | 6 h / 6 h / 12 h | 6 h | 24 h 52%, vet 48% |
+| High, >72h | 6 h | vet | vet | vet | vet 90%, 24 h 10% |
+
+The old simulator told agents to check High cows sick 24 to 72 hours once a day in version 2. With the memory, PPO calls the vet and Double DQN checks every 6 hours.
+
+### Does it hold on other cows?
+
+`baselines/robustness.py` builds a second simulator from the 62 test cows only and plays the trained policies in it. The intervals come from drawing the cows again 200 times, so they show how much the result depends on which cows were studied.
+
+| Policy | Gain over the rule (95% interval) | Gain over "always 24 h" (95% interval) | Urgent hours without a vet, per 100 cases |
+|---|---|---|---|
+| Priority rule |  | -0.032 (-0.034 to -0.029) | 28.6 |
+| Always check in 24 h | +0.032 (+0.029 to +0.034) |  | 32.3 |
+| PPO | +0.041 (+0.028 to +0.054) | +0.010 (-0.002 to +0.021) | 25.0 |
+| Q-learning | +0.032 (+0.022 to +0.042) | +0.000 (-0.008 to +0.009) | 28.1 |
+| Double DQN | +0.037 (+0.027 to +0.047) | +0.005 (-0.003 to +0.014) | 28.6 |
+
+- **Every agent's gain over the priority rule holds.** Its interval stays above 0.
+- **No agent's gain over "always 24 h" is certain.** Every interval includes 0.
+- **Checking less often than the rule does not leave cows Urgent for longer** with the agents; with PPO it is shorter. With "always 24 h" it is longer.
+
+### If the vet effect is wrong
+
+The vet effect is an assumption, so here the trained policies are scored with other values. The best of the five is in bold.
+
+| Vet effect per 6 h | Priority rule | Always check in 24 h | PPO | Q-learning | Double DQN |
+|---|---|---|---|---|---|
+| 0 | 0.689 | **0.725** | 0.703 | 0.704 | 0.711 |
+| 0.1 | 0.693 | **0.728** | 0.717 | 0.714 | 0.720 |
+| 0.2 | 0.696 | **0.730** | 0.729 | 0.722 | 0.728 |
+| 0.3 | 0.700 | 0.732 | **0.740** | 0.729 | 0.735 |
+| 0.5 | 0.706 | 0.736 | **0.758** | 0.741 | 0.746 |
+
+**PPO is best only if a vet visit works at least about as well as assumed (0.3).** If it works less well, the 24-hour check is better. A vet should judge this value before the model is used.
+
+### If a vet wants newly High cows checked sooner
+
+The agents mostly check newly High cows after 24 hours; the rule does so after 6. Checking them every 6 hours instead, and otherwise following the agents' most common policy, lowers the gain over the rule only from 0.040 to 0.035. Being more careful here costs little.
+
 ---
 ## 7. Repository layout
 
@@ -165,17 +257,22 @@ With only 2 actions the gain is about 0.004.
 ├── README.md
 ├── FarmPulse_RL_Proposal (4).pdf
 ├── Episodes_perperaion/            scripts that build the hourly episodes from the raw data
-├── data/                           hourly episodes the notebooks train on, versions 1 and 2
+├── data/                           hourly episodes the notebooks train on (version 4 uses `episodes_v3.zip`)
+├── baselines/                      version 4: simple baselines, best possible return, SB3 check, robustness
 ├── farmpulse_episodes.zip          older 6-hour episodes
 ├── Notebokos/
 │   ├── farmpulse-ppo (1).ipynb
 │   ├── farmpulse-qlearning (1).ipynb
 │   ├── farmpulse-dqn (2).ipynb
+│   ├── v2-6h-normal/               version 2
+│   ├── v4/                         version 4, final
 │   └── (earlier notebooks, see below)
 ├── New-outputs/                    one zip per notebook: models, results, figures, history, docker/
 │   ├── farmpulse_ppo_outputs.zip
 │   ├── farmpulse_qlearning_outputs.zip
-│   └── farmpulse_dqn_outputs.zip
+│   ├── farmpulse_dqn_outputs.zip
+│   ├── v2/                         version 2
+│   └── v4/                         version 4, final
 └── (earlier weights: DQN_wights/ and the other zip files)
 ```
 
@@ -187,11 +284,13 @@ The commands are for PowerShell, from the repository folder, with Docker running
 
 ### Web app
 
-A small website to try a cow, simulate a case and view the results. See [`webapp/README.md`](webapp/README.md).
+A small website to try a cow, simulate a case and view the results. It shows versions 1, 2 and 4, and the page for version 4 includes every result above. See [`webapp/README.md`](webapp/README.md).
 
 ```powershell
-python webapp/server.py
+python webapp/server.py v4
 ```
+
+Then open <http://127.0.0.1:8002>.
 
 ### Evaluate the saved models (Docker, no training)
 
@@ -204,7 +303,19 @@ docker run --rm farmpulse-ppo
 docker run --rm farmpulse-ppo --level High --age 40
 ```
 
-For the others, replace `ppo` with `dqn` or `qlearning`. The images need no internet at run time. To publish one, tag it `<dockerhub-user>/dsai402-2627-<team-name>:final` and `docker push` it.
+For version 4, use `New-outputs/v4/farmpulse_ppo_outputs.zip`. For the other learners, replace `ppo` with `dqn` or `qlearning`. The images need no internet at run time. To publish one, tag it `<dockerhub-user>/dsai402-2627-<team-name>:final` and `docker push` it.
+
+### Baselines, best possible return, SB3 and robustness (version 4)
+
+This runs the tests, trains SB3's DQN and writes every table to `baselines/results/`. It takes about 10 minutes:
+
+```powershell
+docker run --rm -v "${PWD}:/repo" -w /repo/baselines python:3.13-slim sh -c "pip install -q --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt && python test_baselines.py && python sb3_dqn.py && python run_baselines.py && python robustness.py"
+```
+
+`training_seeds.csv` is not made by this command: its agents come from `webapp/data/run_actions.py`, and `oracle.py` scored them.
+
+Without Docker, `run_baselines.py` and `robustness.py` need only NumPy and pandas.
 
 ### Retrain (Docker)
 
@@ -220,7 +331,7 @@ docker run --rm -v "${PWD}/episodes:/input:ro" -v "${PWD}/Notebokos:/notebooks:r
 
 For the others, use `farmpulse-qlearning (1).ipynb` or `farmpulse-dqn (2).ipynb`. Results are written to `run/`.
 
-For version 2, unpack `data/episodes_v2.zip` into another folder, mount that as `/input`, mount `Notebokos/v2-6h-normal` as `/notebooks` and use the notebook names ending in `(6h normal).ipynb`.
+For version 2, unpack `data/episodes_v2.zip` into another folder, mount that as `/input`, mount `Notebokos/v2-6h-normal` as `/notebooks` and use the notebook names ending in `(6h normal).ipynb`. For version 4, do the same with `data/episodes_v3.zip`, `Notebokos/v4` and the names ending in `(v4).ipynb`.
 
 ### Retrain (Kaggle)
 
@@ -229,17 +340,29 @@ Open a notebook, attach the contents of the matching zip in `data/` as a dataset
 ## 9. Reproducibility
 
 - Training seeds 0, 1, 2; evaluation seed 100; the cow split is the `split_strat` column of `split.csv`.
-- All results come from a local Docker run on 11 December 2026 on the hourly episodes created that day.
+- Versions 1 and 2: a local Docker run on 11 December 2026 on the hourly episodes created that day. Version 4: a local Docker run on 17 December 2026 on the episodes created on 14 December.
 - CPU only.
 
 ## 10. Limitations
 
-- **The vet effect is an assumption.** Real records can't show what a vet visit does, because farms only treat cows that are really sick.
-- **The simulator is weakest where the agents change the most.** For High cows, the share of hourly steps that get better is 10% in the simulator against 22% in real validation cows (24–72 h), and 5% against 16% (> 72 h). The gain in these states may be wrong.
-- **Cases are very short** (median 2 hours), because one Normal hour ends a case. Hourly scores flicker, so one illness can be counted as many small cases. Requiring several Normal hours in a row (`NORMAL_STREAK` in the preparation settings) would change the results.
-- **A check changes nothing by itself in the simulator.** It only gives a chance to react sooner, which is why the agents check some cows less often than the rule.
-- **Long cases are rare:** 359 test snapshots for High > 72 h and 36 for Urgent > 72 h.
-- **Zero spread between seeds** means the seeds reached the same policy. It does not show how certain the result is on another farm.
+**Fixed or tested in version 4**
+
+| Limitation of versions 1 and 2 | Now |
+|---|---|
+| The simulator is weak for long High cases | Fixed in part: it remembers the illness, and its average error in the share of cows still sick is about half as large. The old one-hour check also misled: in version 1, its figure for High cows sick over 72 hours came from only 2 validation cows. |
+| One Normal hour ends a case | Fixed since version 2: 6 Normal hours in a row |
+| Zero spread between seeds says nothing about other cows | Tested: intervals from resampling the test cows |
+| The vet effect is an assumption | Tested from 0 to 0.5. Still an assumption. |
+| Agents check newly High cows less often than the rule | Tested: the cost of checking them sooner is small |
+
+**What remains**
+
+- **The vet effect needs an expert.** Real records can't show what a vet visit does, because farms only treat cows that are really sick. If it is below about 0.3, "always check in 24 h" is as good as the agents or better.
+- **No agent is proven better than "always check in 24 h"** on unseen cows.
+- **The simulator still isn't exact.** For High cows sick 24 to 72 hours it has 19% still High or Urgent a day later, against 31% of real cows. For those sick over 72 hours it has too many: 37% against 26%.
+- **Long cases are rare.** The test cows have 444 usable hours of High over 72 hours, from 28 cows, and 39 hours of Urgent over 72 hours, from 10 cows.
+- **A check changes nothing by itself in the simulator.** It only gives a chance to react sooner.
+- **Almost all the data is from one farm.** The test cows are new, but the farm isn't.
 - **The levels come from behaviour only.** The severity score is a behavioural alert, not a diagnosis.
 - FarmPulse recommends; every vet call still needs a person's approval. It is not a validated veterinary decision system.
 
