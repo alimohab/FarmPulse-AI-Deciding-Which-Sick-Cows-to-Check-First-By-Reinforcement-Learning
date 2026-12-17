@@ -1,0 +1,13 @@
+State,Share of test cases,Best possible (value iteration),Priority rule,PPO,Q-learning,Double DQN,SB3 DQN (not Double)
+"Low, <24h",0.34122374995528104,24 h 100%,24 h,24 h / 24 h / 24 h,24 h / 24 h / 24 h,24 h / 24 h / 24 h,24 h / 24 h / 24 h
+"Low, 24-72h",0.06524201915165104,"24 h 96%, vet 4%",24 h,24 h / 24 h / 24 h,24 h / 24 h / 12 h,24 h / 24 h / 24 h,24 h / 24 h / 24 h
+"Low, >72h",0.004102221639219148,"24 h 77%, vet 21%, 12 h 1%",24 h,24 h / 24 h / 24 h,24 h / 24 h / 12 h,24 h / 24 h / 24 h,24 h / 24 h / vet
+"Medium, <24h",0.3707740558331446,24 h 100%,12 h,24 h / 24 h / 24 h,24 h / 24 h / 24 h,24 h / 24 h / 24 h,24 h / 24 h / 24 h
+"Medium, 24-72h",0.06887916333758659,"24 h 91%, vet 9%",12 h,24 h / 24 h / 24 h,12 h / 24 h / 12 h,24 h / 24 h / 12 h,24 h / 24 h / 24 h
+"Medium, >72h",0.003505968493983805,"24 h 65%, vet 32%, 12 h 3%",12 h,24 h / 24 h / 24 h,24 h / 24 h / 12 h,24 h / 24 h / 24 h,24 h / 24 h / 24 h
+"High, <24h",0.08119775331814875,"24 h 94%, vet 6%",6 h,24 h / 24 h / 24 h,12 h / 24 h / 6 h,24 h / 24 h / 24 h,24 h / 24 h / 12 h
+"High, 24-72h",0.030814362545762426,"24 h 52%, vet 48%",6 h,vet / vet / vet,6 h / 6 h / 12 h,6 h / 6 h / 6 h,6 h / 6 h / 24 h
+"High, >72h",0.005998306641067532,"vet 90%, 24 h 10%",6 h,vet / vet / vet,vet / vet / vet,vet / vet / vet,vet / vet / vet
+"Urgent, <24h",0.018865449515246192,vet 100%,vet,vet / vet / vet,vet / vet / vet,vet / vet / vet,vet / vet / vet
+"Urgent, 24-72h",0.00893187211562541,vet 100%,vet,vet / vet / vet,vet / vet / vet,vet / vet / vet,vet / vet / vet
+"Urgent, >72h",0.00046507745328356606,vet 100%,vet,vet / vet / vet,vet / vet / vet,vet / vet / vet,vet / vet / vet
