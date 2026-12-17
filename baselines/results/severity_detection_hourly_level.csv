@@ -1,0 +1,4 @@
+farms,snapshots,with a record,AUPRC,AUPRC of no information,ROC AUC,"recall, Low+","precision, Low+","share alerted, Low+","recall, Medium+","precision, Medium+","share alerted, Medium+","recall, High+","precision, High+","share alerted, High+","recall, Urgent+","precision, Urgent+","share alerted, Urgent+",score,rows without score or record
+all farms,2150150,9593,0.00608,0.00446,0.55564,0.28844,0.00676,0.19042,0.21276,0.00851,0.11153,0.09392,0.01540,0.02721,0.00792,0.00701,0.00504,level,0
+farm 4,2147729,9593,0.00608,0.00447,0.55567,0.28844,0.00677,0.19037,0.21276,0.00852,0.11149,0.09392,0.01540,0.02723,0.00792,0.00701,0.00505,level,0
+farm 5,2421,0,,,,,,,,,,,,,,,,level,0
