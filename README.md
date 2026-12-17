@@ -161,7 +161,7 @@ With only 2 actions the gain is about 0.004.
 
 ## Version 4 (final)
 
-Version 4 fixes the biggest weakness of versions 1 and 2: their simulator forgot how long a cow had been sick. It is trained on the version 3 episodes (`data/episodes_v3.zip`). There are no version 3 notebooks or models: that number belongs to the data only.
+Version 4 fixes the biggest weakness of versions 1 and 2: their simulator forgot how long a cow had been sick. It is trained on the same episodes as version 3 (`data/episodes_v3.zip`). Version 3 (`Notebokos/v3/`, `New-outputs/v3/`) has no illness load. Returns of different versions are not comparable, because their simulators differ.
 
 **The problem.** In the real data, a cow that has just become High often improves within the hour, while one that has been High for half a day rarely does. The old simulator gave both the same chances, so long illnesses ended much too soon. The notebooks' check compared only one hour ahead and didn't show it.
 
@@ -265,6 +265,7 @@ The agents mostly check newly High cows after 24 hours; the rule does so after 6
 │   ├── farmpulse-qlearning (1).ipynb
 │   ├── farmpulse-dqn (2).ipynb
 │   ├── v2-6h-normal/               version 2
+│   ├── v3/                         version 3
 │   ├── v4/                         version 4, final
 │   └── (earlier notebooks, see below)
 ├── New-outputs/                    one zip per notebook: models, results, figures, history, docker/
@@ -272,6 +273,8 @@ The agents mostly check newly High cows after 24 hours; the rule does so after 6
 │   ├── farmpulse_qlearning_outputs.zip
 │   ├── farmpulse_dqn_outputs.zip
 │   ├── v2/                         version 2
+│   ├── v3/                         version 3
+│   ├── (1hour)&condition/          version 3 as the web app shows it
 │   └── v4/                         version 4, final
 └── (earlier weights: DQN_wights/ and the other zip files)
 ```
@@ -284,7 +287,7 @@ The commands are for PowerShell, from the repository folder, with Docker running
 
 ### Web app
 
-A small website to try a cow, simulate a case and view the results. It shows versions 1, 2 and 4, and the page for version 4 includes every result above. See [`webapp/README.md`](webapp/README.md).
+A small website to try a cow, simulate a case and view the results. It shows versions 1 to 4, and the page for version 4 includes every result above. See [`webapp/README.md`](webapp/README.md).
 
 ```powershell
 python webapp/server.py v4
