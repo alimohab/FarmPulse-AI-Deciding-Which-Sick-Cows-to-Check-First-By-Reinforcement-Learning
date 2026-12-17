@@ -2,12 +2,12 @@
 
     python webapp/server.py            version 1, then open http://127.0.0.1:8000
     python webapp/server.py v2         version 2, then open http://127.0.0.1:8001
+    python webapp/server.py v3         version 3, then open http://127.0.0.1:8003
     python webapp/server.py v4         version 4 (final), then open http://127.0.0.1:8002
 
 Needs only NumPy. Models, simulator code and result tables are read straight from the zips in
 New-outputs/, so the site always shows what the notebooks produced. versions.json describes the
 versions. Version 4 also shows the tables in baselines/results/.
-
 """
 import csv
 import io
@@ -106,6 +106,11 @@ def new_simulator():
     return BASE.FarmSim(P, VET_EFFECT) if P_NORMAL is None else BASE.FarmSim(P, VET_EFFECT, P_NORMAL)
 
 
+def linked(version):
+    """Version 3 is a site on its own: "linked": false in versions.json."""
+    return version.get("linked", True)
+
+
 def version_info():
     up = "../" if VERSION["docs"] else ""
     return {
@@ -116,10 +121,9 @@ def version_info():
             "name": other["name"],
             "rule": other["rule"],
             "port": other["port"],
-            # relative address between the published copies (docs/, docs/v2/, docs/v4/)
+            # relative address between the published copies (docs/, docs/v2/ and so on)
             "path": up + (f"{other['docs']}/" if other["docs"] else ""),
-        } for key, other in VERSIONS.items() if key != VERSION_ID],
-
+        } for key, other in VERSIONS.items() if key != VERSION_ID and linked(VERSION) and linked(other)],
     }
 
 

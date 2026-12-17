@@ -508,7 +508,6 @@ function showVersion(version) {
   }, `Open ${other.name}`)));
   if (version.age_label) for (const node of document.querySelectorAll(".age-label")) node.textContent = version.age_label;
   if (version.simulator_limit) $("about-simulator").textContent = version.simulator_limit;
-
   $("about-cases").textContent = version.about;
   $("cases").dataset.count = version.cases;
   $("cases").textContent = version.cases.toLocaleString("en-US");
