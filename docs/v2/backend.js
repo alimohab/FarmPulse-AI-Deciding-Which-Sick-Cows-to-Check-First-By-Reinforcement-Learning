@@ -104,21 +104,39 @@
     return URGENT;
   }
 
+  const group = (value, edges) => edges.filter((edge) => value >= edge).length;
+
+  // Version 4 only: a starting illness load, drawn from the real cows at this level and case age.
+  function drawLoad({ start_ages, start_counts }, level, age, next) {
+    const counts = start_counts[level][group(age, start_ages)];
+    const u = next() * counts.reduce((a, b) => a + b, 0);
+    let sum = 0;
+    return counts.findIndex((count) => (sum += count) > u);
+  }
+
   function play(model, table, level, age, next) {
     let elapsed = 0, total = 0, discount = 1, vets = 0;
+    const memory = model.load;
+    let load = memory ? drawLoad(memory, level, age, next) : 0;
+    const chances = (quiet) => {
+      if (!memory) return level === NORMAL ? model.P_normal[quiet] : model.P[level][bucket(age)];
+      const g = group(load, memory.edges);
+      return level === NORMAL ? model.P_normal[quiet][g] : model.P[level][g][bucket(age)];
+    };
     const steps = [];
     while (level > NORMAL && elapsed < model.horizon) {
       const action = level === URGENT ? VET : table[level * 3 + bucket(age)];
-      const before = { level, elapsed };
+      const before = { level, elapsed, load };
       let reward = -model.action_cost[action], stepDiscount = 1, quiet = 0;
       let left = model.action_hours[action] / model.step_hours;
       // as FarmSim.step: a cow that only looks Normal is followed until she has recovered or is sick again
       for (;;) {
-        let to = draw(level === NORMAL ? model.P_normal[quiet] : model.P[level][bucket(age)], next);
+        let to = draw(chances(quiet), next);
         if (action === VET && left > 0 && to > NORMAL && next() < model.vet_step) to -= 1;
         reward += stepDiscount * (Math.sign(level - to) + model.welfare_cost[level]);
         stepDiscount *= model.gamma;
         level = to;
+        if (memory) load = Math.min(Math.max(load + memory.step[level], 0), memory.max);
         age += model.step_hours;
         elapsed += 1;
         left -= 1;
@@ -128,6 +146,7 @@
       steps.push({
         hour: before.elapsed * model.step_hours, level: model.levels[before.level], action: model.actions[action],
         vet: action === VET, next_level: model.levels[level], reward: round(reward, 3),
+        ...(memory ? { load: before.load } : {}),
       });
       total += discount * reward;
       discount *= stepDiscount;

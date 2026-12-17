@@ -13,7 +13,7 @@
     <div class="wrap">
       <span class="badge"><i></i>REINFORCEMENT LEARNING ON REAL FARM DATA</span>
       <h1>FarmPulse AI</h1>
-      <p class="versions"><strong id="version-name"></strong> <a id="version-other" hidden></a></p>
+      <p class="versions"><strong id="version-name"></strong> <span id="version-others"></span></p>
       <svg class="pulse" viewBox="0 0 420 34" aria-hidden="true">
         <path class="base" pathLength="100" d="M0 20H120l10-12 12 22 11-27 9 17h60l9-9 11 15 8-6h170"/>
         <path pathLength="100" d="M0 20H120l10-12 12 22 11-27 9 17h60l9-9 11 15 8-6h170"/>
@@ -53,7 +53,7 @@
         <div id="levels" class="segmented"></div>
       </fieldset>
       <label class="age">
-        <span>Hours since she was last normal: <strong id="age-text"></strong></span>
+        <span><span class="age-label">Hours since she was last normal</span>: <strong id="age-text"></strong></span>
         <input id="age" type="range" min="0" max="168" step="6" value="42">
       </label>
     </section>
@@ -83,7 +83,7 @@
           <button type="button" id="add-day">Add an earlier day</button>
           <button type="button" id="remove-day">Remove one</button>
         </div>
-        <label class="field">Hours since she was last normal (0 if this just started)
+        <label class="field"><span><span class="age-label">Hours since she was last normal</span> (0 if this just started)</span>
           <input id="cow-age" type="number" min="0" max="168" step="6" value="0">
         </label>
         <button type="submit" class="primary">Get suggestion</button>
@@ -111,28 +111,75 @@
       </div>
       <div class="card">
         <h2>One example case</h2>
-        <p class="note">Each policy starts from the same cow. Each box is one decision.</p>
+        <p class="note">Each policy starts from the same cow. Each box is one decision.<span data-needs="baselines" hidden> The site draws how sick she has been so far (her illness load) from real cows at the same level and case age.</span></p>
         <div id="timelines"></div>
       </div>
     </section>
 
     <section data-panel="results" hidden>
+      <div class="card prose" data-needs="baselines" hidden>
+        <h2>In short</h2>
+        <ul id="key-points"></ul>
+      </div>
+      <div class="card" data-needs="baselines" hidden>
+        <h2>Every policy, up to the best possible</h2>
+        <p class="note">Exact return on held-out cases, computed from the simulator's own chances with no random sampling. Higher is better; the dashed line is the priority rule. Agents are the mean of 3 training seeds.</p>
+        <div id="chart-policies"></div>
+        <div class="scroll"><table id="table-policies"></table></div>
+        <p class="note">Share of possible gain runs from the priority rule (0%) to the best possible policy (100%). "Return, 10 seeds" is the mean and spread over 10 sets of 2,000 cases. The best possible policy comes from value iteration. It also sees the illness load and the exact case age, which the agents do not.</p>
+        <p class="note" id="sb3-note"></p>
+      </div>
+      <div class="card" data-needs="baselines" hidden>
+        <h2>Does it hold on other cows?</h2>
+        <p class="note">The trained policies in a second simulator, built only from the 62 test cows. The line is the 95% interval from drawing those cows again 200 times. If it crosses the dashed line at 0, the gain is not certain.</p>
+        <h3>Gain over the priority rule</h3>
+        <div id="chart-gain-rule"></div>
+        <h3>Gain over always checking in 24 h</h3>
+        <div id="chart-gain-24"></div>
+        <details><summary>Show as table</summary><div class="scroll"><table id="table-gain"></table></div></details>
+      </div>
+      <div class="card" data-needs="baselines" hidden>
+        <h2>If the assumed vet effect is wrong</h2>
+        <p class="note">The same trained policies, scored with other vet effects. They were trained with 0.3 per 6 hours.</p>
+        <div class="legend" id="legend-effect"></div>
+        <div id="chart-effect"></div>
+        <p class="note">PPO is best only if a vet visit works at least about as well as assumed. If it works less well, checking every 24 hours is better.</p>
+        <details><summary>Show as table</summary><div class="scroll"><table id="table-effect"></table></div></details>
+      </div>
+      <div class="card" data-needs="baselines" hidden>
+        <h2>What the agents learned, next to the best possible policy</h2>
+        <p class="note">One choice where the 3 training seeds agree, otherwise one per seed. For the best possible policy: the share of test cases in which it makes each choice.</p>
+        <div class="scroll"><table id="table-best" class="policy"></table></div>
+      </div>
+      <div class="card" data-needs="baselines" hidden>
+        <h2>If a vet wants newly High cows checked sooner</h2>
+        <p class="note">The agents mostly check a newly High cow after 24 hours; the rule does so after 6. Here only that choice changes, and the rest follows the agents' most common policy. Checking sooner costs little.</p>
+        <div class="scroll"><table id="table-caution"></table></div>
+      </div>
+      <div class="card" data-needs="baselines" hidden>
+        <h2>How close the simulator is to real cows</h2>
+        <p class="note">High cows already sick for 24 to 72 hours: the share still High or Urgent some hours later, on test cows. The illness load is what version 4 adds.</p>
+        <div class="legend" id="legend-forecast"></div>
+        <div id="chart-forecast"></div>
+        <details><summary>Show every state as a table</summary><div class="scroll"><table id="table-forecast"></table></div></details>
+      </div>
       <div class="card">
         <h2>Two actions against four</h2>
-        <p class="note">Return on held-out cows, mean of 10 seeds. Higher is better. The line shows the lowest and highest seed; the dashed line is the priority rule.</p>
+        <p class="note">Return on held-out cows, mean of 10 seeds. Higher is better. The line shows the lowest and highest seed; the dashed line is the priority rule.<span data-needs="baselines" hidden> This chart is scored on one set of 2,000 cases, so its returns differ a little from the exact ones above.</span></p>
         <div id="chart-actions"></div>
+        <p class="note" id="seeds-note" data-needs="baselines" hidden></p>
         <details><summary>Show as table</summary><div class="scroll"><table id="table-actions"></table></div></details>
       </div>
       <div class="card">
         <h2>Where the agents beat the rule</h2>
-        <p class="note">Return by starting state, from the team's notebooks (3 seeds). All three agents choose among 4 actions.</p>
+        <p class="note">Return by starting state, from the team's notebooks (3 seeds). All three agents choose among 4 actions.<span data-needs="baselines" hidden> This chart is scored on one set of 2,000 cases, so its returns differ a little from the exact ones above.</span></p>
         <div class="legend" id="legend-state"></div>
         <div id="chart-state"></div>
         <details><summary>Show as table</summary><div class="scroll"><table id="table-state"></table></div></details>
       </div>
       <div class="card">
         <h2>If the vet helps less or more</h2>
-        <p class="note">Return when each agent is retrained with a different vet effect (the main runs use 0.3).</p>
+        <p class="note">Return when each agent is retrained with a different vet effect (the main runs use 0.3).<span data-needs="baselines" hidden> This chart is scored on one set of 2,000 cases, so its returns differ a little from the exact ones above.</span></p>
         <div class="legend" id="legend-vet"></div>
         <div id="chart-vet"></div>
         <details><summary>Show as table</summary><div class="scroll"><table id="table-vet"></table></div></details>
@@ -163,10 +210,33 @@
           <li id="about-cases"></li>
           <li>The vet's effect is an assumption (0.3 per 6 hours). Farm records cannot show it.</li>
           <li>In the simulator, a check changes nothing by itself. It only gives a chance to react sooner.</li>
-          <li>For High cows sick more than a day, the simulator recovers more slowly than real cows did, so the gain there may be too large.</li>
+          <li id="about-simulator">For High cows sick more than a day, the simulator recovers more slowly than real cows did, so the gain there may be too large.</li>
           <li>The proposal's daily check limit across a herd is not built yet. Each cow is decided alone.</li>
+          <li data-needs="baselines" hidden>Almost all the data is from one farm (299 of 309 cows). The test cows are new to the agents, but the farm is not.</li>
+          <li data-needs="baselines" hidden>Very long cases are rare: only 28 test cows have usable hours at High after more than 72 hours.</li>
+          <li data-needs="baselines" hidden>The level is an alert from behaviour, not a diagnosis.</li>
           <li>This is not a validated veterinary tool.</li>
         </ul>
+        <div data-needs="baselines" hidden>
+          <h2>What the results support</h2>
+          <ul>
+            <li>On cows they never saw, all three agents do better than the priority rule in the simulator.</li>
+            <li>Most of that gain comes from checking less often, which a fixed 24-hour check also does.</li>
+            <li>With PPO, cows spend fewer hours Urgent without a vet than under the rule, but it calls the vet about twice as often.</li>
+          </ul>
+          <h2>What they do not support</h2>
+          <ul>
+            <li>That any agent is better than always checking in 24 hours. The intervals include 0.</li>
+            <li>That the gain would be the same on a real farm, or on another farm.</li>
+            <li>That the agents know what a vet visit does. That number is our assumption.</li>
+          </ul>
+          <h2>Questions for a vet</h2>
+          <ul>
+            <li>Is a 0.3 chance per 6 hours of getting one level better after a visit reasonable? PPO's advantage depends on it.</li>
+            <li>Should a cow that has been High for 24 to 72 hours get the vet now, as PPO suggests, or be checked every 6 hours, as Double DQN does?</li>
+            <li>Is it safe to wait 24 hours before checking a cow that has only just become High?</li>
+          </ul>
+        </div>
         <h2>Data</h2>
         <p>INRAE dairy cow behaviour (<a href="https://doi.org/10.15454/52J8YS" rel="noopener" target="_blank">doi 10.15454/52J8YS</a>) and MmCows (Purdue, CC BY-NC-SA 4.0).</p>
       </div>
