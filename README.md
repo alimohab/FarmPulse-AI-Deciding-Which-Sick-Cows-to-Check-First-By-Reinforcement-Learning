@@ -138,7 +138,7 @@ Everything above is **version 1**. Version 2 is kept next to it and changes one 
 |---|---|---|
 | Notebooks | `Notebokos/` | `Notebokos/v2-6h-normal/` |
 | Saved models | `New-outputs/` | `New-outputs/v2/` |
-| Web app | `python webapp/server.py` | `python webapp/server.py v2` |
+| Web app | no longer in the web app | no longer in the web app |
 | Sick cases | 152,475 | 64,997 |
 | Median case length | 2 hours | 9 hours |
 
@@ -259,6 +259,8 @@ The agents mostly check newly High cows after 24 hours; the rule does so after 6
 ├── Episodes_perperaion/            scripts that build the hourly episodes from the raw data
 ├── data/                           hourly episodes the notebooks train on (version 4 uses `episodes_v3.zip`)
 ├── baselines/                      version 4: simple baselines, best possible return, SB3 check, robustness
+├── report/                         report that compares the four versions
+├── docs/                           the published web app (versions 3 and 4)
 ├── farmpulse_episodes.zip          older 6-hour episodes
 ├── Notebokos/
 │   ├── farmpulse-ppo (1).ipynb
@@ -287,7 +289,7 @@ The commands are for PowerShell, from the repository folder, with Docker running
 
 ### Web app
 
-A small website to try a cow, simulate a case and view the results. It shows versions 1 to 4, and the page for version 4 includes every result above. See [`webapp/README.md`](webapp/README.md).
+A small website to try a cow, simulate a case and view the results. It shows version 3 and version 4 (the final one), each on its own. The page for version 4 includes every result above. Versions 1 and 2 are no longer in the web app; [`report/`](report/) compares all four versions. See [`webapp/README.md`](webapp/README.md).
 
 ```powershell
 python webapp/server.py v4

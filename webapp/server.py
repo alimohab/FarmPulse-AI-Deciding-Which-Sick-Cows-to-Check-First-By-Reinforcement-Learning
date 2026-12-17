@@ -1,9 +1,7 @@
 """FarmPulse web app: a small backend over the team's saved models.
 
-    python webapp/server.py            version 1, then open http://127.0.0.1:8000
-    python webapp/server.py v2         version 2, then open http://127.0.0.1:8001
+    python webapp/server.py            version 4 (final), then open http://127.0.0.1:8002
     python webapp/server.py v3         version 3, then open http://127.0.0.1:8003
-    python webapp/server.py v4         version 4 (final), then open http://127.0.0.1:8002
 
 Needs only NumPy. Models, simulator code and result tables are read straight from the zips in
 New-outputs/, so the site always shows what the notebooks produced. versions.json describes the
@@ -25,7 +23,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 VERSIONS = json.loads((HERE / "versions.json").read_text(encoding="utf-8"))
-VERSION_ID = next((a for a in sys.argv[1:] if a in VERSIONS), os.environ.get("FARMPULSE_VERSION", "v1"))
+VERSION_ID = next((a for a in sys.argv[1:] if a in VERSIONS), os.environ.get("FARMPULSE_VERSION", "v4"))
 VERSION = VERSIONS[VERSION_ID]
 OUTPUTS = HERE.parent / VERSION["outputs"]
 STATIC = HERE / "static"
@@ -107,7 +105,7 @@ def new_simulator():
 
 
 def linked(version):
-    """Version 3 is a site on its own: "linked": false in versions.json."""
+    """Versions 3 and 4 are each a site on their own: "linked": false in versions.json."""
     return version.get("linked", True)
 
 

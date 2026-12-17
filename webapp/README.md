@@ -7,37 +7,27 @@ A small website to show the project: try a cow, simulate a case, and view the re
 - **Photos:** `static/img/`, from Wikimedia Commons under CC BY-SA. Keep the credits in the page footer and in [`static/img/CREDITS.md`](static/img/CREDITS.md).
 - **Data:** `data/` holds the 2-action against 4-action comparison on 10 seeds, and the scripts that made it.
 
-## Four versions
+## Two versions
 
-The same site shows any version of the project. `versions.json` describes them. Versions 1, 2 and 4 link to each other. Version 3 is a site on its own.
+The site shows version 3 or version 4. `versions.json` describes them. Each is a site on its own, with no link to the other. Versions 1 and 2 are no longer in the web app; the notebooks, models and data of all four versions stay in the repository, and [`report/`](../report/) compares the four.
 
 | Version | What is different | Models read from | Local address | Published at |
 |---|---|---|---|---|
-| 1 | A case ends after 1 normal hour | `New-outputs/` | <http://127.0.0.1:8000> | the site's root |
-| 2 | A case ends after 6 normal hours in a row | `New-outputs/v2/` | <http://127.0.0.1:8001> | `/v2/` |
 | 3 | A case ends after 6 normal hours in a row in the data, but at the first normal hour in the simulator | `New-outputs/(1hour)&condition/` | <http://127.0.0.1:8003> | `/v3/` |
-| 4 (final) | As version 2, and the simulator remembers how sick the cow has been | `New-outputs/v4/` | <http://127.0.0.1:8002> | `/v4/` |
+| 4 (final) | The data as in version 3, and the simulator remembers how sick the cow has been | `New-outputs/v4/` | <http://127.0.0.1:8002> | `/v4/` and the site's root |
 
 Version 4's Results tab also shows the tables in `../baselines/results/`: the simple baselines, the best possible return, the check on other cows, other vet effects, and how close the simulator is to real cows. Its simulator needs the cow's illness load, which a visitor can't know, so each simulated case draws one from real cows at the same level and about the same case age.
 
 ## Run
 
-From the repository folder, each in its own terminal:
+From the repository folder, each in its own terminal. With no version named, the server starts version 4.
 
 ```powershell
-python webapp/server.py
-```
-
-```powershell
-python webapp/server.py v2
+python webapp/server.py v4
 ```
 
 ```powershell
 python webapp/server.py v3
-```
-
-```powershell
-python webapp/server.py v4
 ```
 
 Then open the version's local address from the table.
@@ -49,24 +39,16 @@ docker build -f webapp/Dockerfile -t farmpulse-web .
 ```
 
 ```powershell
-docker run --rm -p 127.0.0.1:8000:8000 farmpulse-web
-```
-
-```powershell
-docker run --rm -p 127.0.0.1:8001:8000 -e FARMPULSE_VERSION=v2 farmpulse-web
+docker run --rm -p 127.0.0.1:8002:8000 farmpulse-web
 ```
 
 ```powershell
 docker run --rm -p 127.0.0.1:8003:8000 -e FARMPULSE_VERSION=v3 farmpulse-web
 ```
 
-```powershell
-docker run --rm -p 127.0.0.1:8002:8000 -e FARMPULSE_VERSION=v4 farmpulse-web
-```
-
 ## Publish for free (GitHub Pages)
 
-GitHub Pages only serves files, so `build_static.py` makes copies that need no server: version 1 in `docs/`, version 2 in `docs/v2/`, version 3 in `docs/v3/` and version 4 in `docs/v4/`. There, `browser/backend.js` answers in the visitor's browser what `server.py` answers locally. Suggestions and cow scoring are the same. Simulation averages differ very slightly, because the random numbers differ.
+GitHub Pages only serves files, so `build_static.py` makes copies that need no server: version 3 in `docs/v3/` and version 4 in `docs/v4/`. `docs/index.html` only sends visitors to version 4. There, `browser/backend.js` answers in the visitor's browser what `server.py` answers locally. Suggestions and cow scoring are the same. Simulation averages differ very slightly, because the random numbers differ.
 
 ```powershell
 python webapp/build_static.py
