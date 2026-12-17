@@ -34,10 +34,11 @@ if algo == "dqn" and n_choices == 2:
     module.ALLOWED = module.ALLOWED[:, :2]
 
     class TwoChoiceSim:
-        def step(self, level, age, elapsed, action, rng):
+        def step(self, level, *rest):      # rest: age, illness load (version 4 only), elapsed, action, rng
+            *cow, action, rng = rest
             if action != VET:
                 action = rule_action(level)
-            return sim.step(level, age, elapsed, action, rng)
+            return sim.step(level, *cow, action, rng)
 
     train_sim = TwoChoiceSim()
 
