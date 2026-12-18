@@ -18,7 +18,7 @@ All three share the same data, split, simulator, reward and evaluation, and are 
 
 ## 1. The problem
 
-On a fattening farm, staff can't examine every cow every day. Sensors show when a cow eats, walks or lies down differently from her usual days, but most of these changes clear up on their own. Calling the vet for every alert wastes time and money; waiting too long lets real illness get worse. The question FarmPulse answers is: **for this cow, at this point in her case, is it worth calling the vet now, or is monitoring enough?**
+On a dairy farm, staff can't examine every cow every day. Sensors show when a cow eats, walks or lies down differently from her usual days, but most of these changes clear up on their own. Calling the vet for every alert wastes time and money; waiting too long lets real illness get worse. The question FarmPulse answers is: **for this cow, at this point in her case, is it worth calling the vet now, or is monitoring enough?**
 
 ## 2. Data
 
@@ -80,7 +80,7 @@ Each is trained with seeds 0, 1 and 2. The checkpoint is chosen on the validatio
 
 ## 6. Results
 
-Held-out test cows: 2,000 scenarios, the same random futures for every policy. Return is the discounted reward per case (higher is better).
+Held-out test cows: 2,000 scenarios with the same random seed for every policy (the cases match only until two policies first choose differently; `baselines/paired_comparison.py` gives the paired figures for version 4). Return is the discounted reward per case (higher is better).
 
 | Policy | Return | Vet calls per case | Checks per case | Days to Normal |
 |---|---|---|---|---|
@@ -309,6 +309,7 @@ python baselines/severity_detection.py Episodes_perperaion/outputs/episodes/reco
 ├── data/                           hourly episodes the notebooks train on (version 4 uses `episodes_v3.zip`)
 ├── baselines/                      version 4: simple baselines, best possible return, SB3 check, robustness
 ├── report/                         report that compares the four versions
+├── paper/                          research paper (Word, PDF, Markdown)
 ├── docs/                           the published web app (versions 3 and 4)
 ├── farmpulse_episodes.zip          older 6-hour episodes
 ├── Notebokos/
