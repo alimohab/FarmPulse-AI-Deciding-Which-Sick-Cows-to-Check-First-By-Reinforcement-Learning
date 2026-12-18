@@ -1,0 +1,28 @@
+vet x,checks x,Policy,"Low, <24h","Low, 24-72h","Low, >72h","Medium, <24h","Medium, 24-72h","Medium, >72h","High, <24h","High, 24-72h","High, >72h","Urgent, <24h","Urgent, 24-72h","Urgent, >72h"
+0.5,0.5,PPO,24 h,24 h,vet,24 h,24 h,vet,24 h,vet,vet,vet,vet,vet
+0.5,0.5,Q-learning,24 h / 24 h / 12 h,24 h,vet,24 h / 12 h / 24 h,24 h / 12 h / 24 h,12 h / vet / 24 h,24 h / 6 h / 6 h,6 h,vet,vet,vet,vet
+0.5,0.5,Double DQN,24 h,24 h,vet / vet / 24 h,24 h,24 h / 12 h / 24 h,vet / 24 h / vet,24 h / 6 h / 12 h,vet / 6 h / vet,vet,vet,vet,vet
+0.5,1.0,PPO,24 h,24 h / vet / 24 h,24 h / vet / vet,24 h / vet / 24 h,24 h / vet / vet,vet,24 h,vet,vet,vet,vet,vet
+0.5,1.0,Q-learning,24 h,24 h,vet,24 h,24 h,24 h / vet / 6 h,6 h,6 h / 6 h / vet,vet,vet,vet,vet
+0.5,1.0,Double DQN,24 h,24 h,vet / vet / 24 h,24 h,24 h,vet,24 h / 24 h / 12 h,vet,vet,vet,vet,vet
+0.5,2.0,PPO,24 h,24 h,vet,24 h,24 h / vet / vet,vet,24 h,vet,vet,vet,vet,vet
+0.5,2.0,Q-learning,24 h,24 h,vet,24 h,24 h,vet,24 h / 12 h / 24 h,vet,vet,vet,vet,vet
+0.5,2.0,Double DQN,24 h,24 h,vet / 24 h / 24 h,24 h,24 h,vet,24 h,vet,vet,vet,vet,vet
+1.0,0.5,PPO,24 h,24 h,24 h / vet / 24 h,24 h,24 h / 12 h / 24 h,24 h / vet / 24 h,24 h / 24 h / 6 h,vet / 24 h / vet,vet,vet,vet,vet
+1.0,0.5,Q-learning,24 h,24 h / 24 h / 12 h,vet,24 h / 12 h / 12 h,12 h,12 h / 24 h / 6 h,6 h / 6 h / 12 h,6 h,vet,vet,vet,vet
+1.0,0.5,Double DQN,24 h,24 h,24 h,24 h,12 h / 24 h / 24 h,24 h,6 h / 24 h / 24 h,6 h,vet,vet,vet,vet
+1.0,1.0,PPO,24 h,24 h,24 h,24 h,24 h,24 h,24 h,vet,vet,vet,vet,vet
+1.0,1.0,Q-learning,24 h,24 h / 24 h / 12 h,24 h / 24 h / 12 h,24 h,12 h / 24 h / 12 h,24 h / 24 h / 12 h,12 h / 24 h / 6 h,6 h / 6 h / 12 h,vet,vet,vet,vet
+1.0,1.0,Double DQN,24 h,24 h,24 h,24 h,24 h / 24 h / 12 h,24 h,24 h,6 h,vet,vet,vet,vet
+1.0,2.0,PPO,24 h,24 h,24 h,24 h,24 h,vet / 24 h / 24 h,24 h,vet,vet,vet,vet,vet
+1.0,2.0,Q-learning,24 h,24 h,vet / vet / 24 h,24 h,24 h / 24 h / 12 h,24 h / 24 h / vet,24 h,vet / 6 h / 6 h,vet,vet,vet,vet
+1.0,2.0,Double DQN,24 h,24 h,24 h,24 h,24 h,24 h / 24 h / vet,24 h,vet,vet,vet,vet,vet
+2.0,0.5,PPO,24 h,24 h,24 h,24 h,12 h / 24 h / 24 h,24 h,12 h / 24 h / 24 h,12 h / 6 h / 24 h,6 h / 24 h / 24 h,vet,vet,vet
+2.0,0.5,Q-learning,12 h / 24 h / 24 h,24 h,24 h,24 h / 24 h / 12 h,24 h / 12 h / 12 h,6 h / 24 h / 12 h,12 h / 24 h / 6 h,6 h,6 h / 6 h / vet,vet,vet,vet
+2.0,0.5,Double DQN,24 h,24 h,24 h,24 h,12 h / 12 h / 24 h,24 h,24 h,6 h,vet,vet,vet,vet
+2.0,1.0,PPO,24 h,24 h,24 h / 24 h / 12 h,24 h,24 h,24 h,24 h,24 h / 12 h / 24 h,vet,vet,vet,vet
+2.0,1.0,Q-learning,24 h,24 h,24 h,24 h,12 h / 24 h / 24 h,24 h,6 h / 24 h / 12 h,6 h,12 h / 12 h / vet,vet,vet,vet
+2.0,1.0,Double DQN,24 h,24 h,24 h,24 h,12 h / 24 h / 12 h,12 h / 24 h / 24 h,24 h,6 h,vet,vet,vet,vet
+2.0,2.0,PPO,24 h,24 h,24 h,24 h,24 h,24 h,24 h,24 h,vet,vet,vet,vet
+2.0,2.0,Q-learning,24 h,24 h,24 h,24 h,12 h / 24 h / 24 h,24 h,24 h / 24 h / 12 h,6 h,vet / 24 h / 12 h,vet,vet,vet
+2.0,2.0,Double DQN,24 h,24 h,24 h,24 h,24 h,24 h,24 h,24 h / 6 h / 6 h,vet,vet,vet,vet

@@ -43,9 +43,9 @@ The README counts a case one hour shorter than the dashboard does, so version 2'
 
 ### 3.1 The gain over the priority rule
 
-![Figure 1. Gain in return over the priority rule, by version. Versions 2 to 4 come from `webapp/data/`, made by the same script (10 seeds, the same cases for every policy). Version 1 is from the README (10-seed means against the rule's return).](gain_by_version.png)
+![Figure 1. Gain in return over the priority rule, by version. Versions 2 to 4 come from `webapp/data/`, made by the same script (10 seeds; the policies of a seed share the seed, not every case). Version 1 is from the README (10-seed means against the rule's return).](gain_by_version.png)
 
-*Figure 1. Gain in return over the priority rule, by version. Versions 2 to 4 come from `webapp/data/`, made by the same script (10 seeds, the same cases for every policy). Version 1 is from the README (10-seed means against the rule's return).*
+*Figure 1. Gain in return over the priority rule, by version. Versions 2 to 4 come from `webapp/data/`, made by the same script (10 seeds; the policies of a seed share the seed, not every case). Version 1 is from the README (10-seed means against the rule's return).*
 
 | Version | PPO | Q-learning | Double DQN | Two actions (PPO / Q / DQN) |
 |---|---|---|---|---|
@@ -122,13 +122,36 @@ Every agent's gain over the priority rule holds, because its interval stays abov
 
 PPO is best only if a vet visit works at least about as well as assumed. If it works less well, the 24-hour check is better. A vet should judge this value before the model is used.
 
+### 4.1 Added after the first version of this report
+
+**Re-check of version 4.** The saved simulator equals one rebuilt from the data, a separately written simulator reproduces the exact returns, and the saved agents reproduce the 10-seed table. One earlier statement was wrong: the notebooks' evaluation shares only the random seed between policies, not every case, so the sampled differences are not paired.
+
+| Agent (version 4) | Paired gain over the rule | Paired gain over always 24 h |
+|---|---|---|
+| PPO | +0.042 ± 0.005 | +0.007 ± 0.005 |
+| Q-learning | +0.030 ± 0.002 | -0.005 ± 0.003 |
+| Double DQN | +0.035 ± 0.003 | +0.000 ± 0.003 |
+
+**Reward weights** (`baselines/reward_ablation.py`). With the vet and check costs halved or doubled and the agents retrained, every agent still beats the priority rule in all nine settings. Whether they beat always checking in 24 hours depends mostly on the vet cost.
+
+**The severity score against recorded health events** (`baselines/severity_detection.py`). The area under the precision-recall curve is 0.0061, against 0.0045 for a score with no information. The score is only slightly better than chance, so the levels are a behaviour alert and not a diagnosis.
+
 ## 5. Limits that apply to every version
 
 - **The vet effect is an assumption**, not measured. The README says the mentor confirmed it, but the repository holds no record of that review: section 11 of the README is still a template.
 - **The simulator is not real life.** In version 4, High cows sick for 24 to 72 hours still recover faster in it than real ones do, and those sick longer recover more slowly.
 - **Only two farms.** Farm 4 (299 cows) and farm 5 (10 cows) supply all the cases, with 62 test cows.
 - **Suggestions only.** The system proposes; a person approves every vet call. It is a demonstration, not a validated veterinary tool.
-- **Not yet done from the proposal:** a second dataset (SARA) and second simulator, leave-one-farm-out testing, a daily check limit, the ablations on case age and reward weights, and the classifier metrics for the severity score. The agents also work on one case at a time, not on a whole herd under a daily budget.
+- **Parts of the proposal are not done.** They are listed as future work below.
+
+## Future work
+
+These parts of the proposal need more data or substantially more work than this project had:
+
+- **A herd under a daily check limit:** checks left in the state, action masking, top-k baselines by risk and by rising risk, and the effect of changing the limit.
+- **Better detection:** the proposed GRU classifier with labels that include the three days before an event; detection delay, missed sick cows and false alarms per day; a success threshold fixed in advance.
+- **Generalisation:** the SARA dataset and a second simulator, and leaving one farm out.
+- **Realism and validation:** removing the cow's history from the state, expert review of the vet effect and costs, and a pilot on a farm.
 
 ## 6. Recommendation
 
