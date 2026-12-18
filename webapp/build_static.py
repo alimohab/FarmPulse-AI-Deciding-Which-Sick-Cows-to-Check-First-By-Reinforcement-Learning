@@ -22,6 +22,7 @@ REDIRECT = """<!doctype html>
 <head>
   <meta charset="utf-8">
   <title>FarmPulse AI</title>
+  <link rel="icon" type="image/jpeg" href="{path}/img/icon.jpg">
   <meta http-equiv="refresh" content="0; url={path}/">
   <link rel="canonical" href="{path}/">
 </head>
