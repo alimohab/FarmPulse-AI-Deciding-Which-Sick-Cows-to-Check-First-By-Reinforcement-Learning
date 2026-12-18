@@ -1,4 +1,5 @@
 *
 !New-outputs
+!baselines/results
 !webapp
 **/__pycache__
