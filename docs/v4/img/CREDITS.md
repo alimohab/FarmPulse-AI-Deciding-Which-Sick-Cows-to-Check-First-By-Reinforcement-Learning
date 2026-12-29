@@ -1,6 +1,8 @@
 # Photo credits
 
-From Wikimedia Commons, resized and recompressed for this site.
+`icon.jpg`, the browser tab icon, is cropped from a photo supplied by the team.
+
+The other photos are from Wikimedia Commons, resized and recompressed for this site.
 
 | File | Photo | Author | Licence |
 |---|---|---|---|
